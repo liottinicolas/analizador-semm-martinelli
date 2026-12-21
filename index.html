@@ -80,7 +80,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
             <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Panel Compartido de Rutas Pasivas</h2>
             <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
-              <span id="passiveCountLabel">16</span> pasivas
+              <span id="passiveCountLabel">65</span> pasivas
             </span>
             <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
               <span id="cloudSyncDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
@@ -135,7 +135,7 @@
         </button>
       </form>
 
-      <div id="passiveChips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scroll p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+      <div id="passiveChips" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scroll p-2.5 rounded-xl bg-slate-50 border border-slate-200">
         <!-- Renderizado dinámico -->
       </div>
     </section>
@@ -672,7 +672,13 @@
     const GITHUB_CONFIG = detectGithubConfig();
 
     const DEFAULT_PASSIVE_ROUTES = [
-      277, 488, 492, 545, 572, 576, 857, 4005, 4015, 4019, 4075, 4083, 4095, 27666, 35871, 35875
+      179, 196, 277, 290, 420, 448, 488, 492, 500, 545,
+      564, 572, 575, 576, 622, 630, 633, 634, 651, 674,
+      678, 682, 704, 711, 766, 838, 844, 857, 870, 4005,
+      4008, 4015, 4019, 4021, 4026, 4029, 4042, 4044, 4046, 4050,
+      4051, 4057, 4060, 4068, 4073, 4075, 4081, 4083, 4087, 4093,
+      4095, 4098, 4099, 4103, 4106, 4108, 26011, 27666, 29457, 29510,
+      29548, 35871, 35875, 40538, 41631
     ];
 
     let passiveRoutes = loadPassiveRoutes();
@@ -1261,7 +1267,7 @@
       passiveRoutes = normalizeRoutes(DEFAULT_PASSIVE_ROUTES);
       savePassiveRoutes(true);
       recalculateAll();
-      showToast('Lista de rutas pasivas restaurada a las 16 iniciales.', 'info');
+      showToast(`Lista de rutas pasivas restaurada a las ${DEFAULT_PASSIVE_ROUTES.length} iniciales.`, 'info');
     });
 
     document.getElementById('btnSaveCloud').addEventListener('click', () => saveToGithub());
