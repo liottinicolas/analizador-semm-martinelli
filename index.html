@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analizador de Convenios — SEMM y Martinelli</title>
+  <!-- Tailwind CSS vía CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .drag-over {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Contenedor principal -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Encabezado principal -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-slate-800 to-indigo-700 text-white flex items-center justify-center shadow-md shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            Analizador de Convenios — SEMM y Martinelli
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500">
+            Control de totales por ruta, proporción Activos vs. Pasivos y exportación a Excel (CSV)
+          </p>
+        </div>
+      </div>
+
+      <!-- Selector de pestañas principales (SEMM / Martinelli) -->
+      <nav class="inline-flex bg-slate-200/80 p-1.5 rounded-2xl shadow-inner self-start md:self-auto" aria-label="Selector de convenio">
+        <button id="mainTabSemm" type="button" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-indigo-700 shadow-sm transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+          SEMM
+          <span id="badgeCountSemm" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0</span>
+        </button>
+        <button id="mainTabMartinelli" type="button" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+          Martinelli
+          <span id="badgeCountMartinelli" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Panel Compartido de Rutas Pasivas (GitHub + localStorage + JSON) -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 mb-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Panel Compartido de Rutas Pasivas</h2>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+              <span id="passiveCountLabel">16</span> pasivas
+            </span>
+            <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+              <span id="cloudSyncDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              <span id="cloudSyncText">Verificando nube...</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">
+            Compartido entre <strong>SEMM</strong> y <strong>Martinelli</strong>. Se guarda al instante en tu navegador y podés sincronizarlo en <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-700">rutas_pasivas.json</code> en GitHub o exportar/importar JSON. Toda ruta fuera de esta lista es <strong>Activa</strong>.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button id="btnSaveCloud" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <span id="btnSaveCloudLabel">Guardar en GitHub</span>
+            <span id="unsavedDot" class="hidden w-2 h-2 rounded-full bg-amber-300"></span>
+          </button>
+          <button id="btnReloadCloud" type="button" title="Cargar la lista más reciente desde GitHub" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-indigo-700 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-200 hover:bg-indigo-50 transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Recargar nube
+          </button>
+          <button id="btnExportPassiveJson" type="button" title="Descargar archivo rutas_pasivas.json" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-emerald-700 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-emerald-200 hover:bg-emerald-50 transition cursor-pointer">
+            Exportar JSON
+          </button>
+          <label for="importPassiveInput" title="Cargar lista desde un archivo JSON o TXT" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-emerald-700 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-emerald-200 hover:bg-emerald-50 transition cursor-pointer">
+            Importar JSON
+            <input id="importPassiveInput" type="file" accept=".json,.txt" class="hidden" />
+          </label>
+          <button id="btnConfigGithub" type="button" title="Configurar token de GitHub para guardar en la nube" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition cursor-pointer">
+            <span id="tokenStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+            Token GitHub
+          </button>
+          <button id="btnResetPassive" type="button" class="text-xs font-semibold text-slate-600 hover:text-rose-700 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 transition cursor-pointer">
+            Restaurar iniciales
+          </button>
+        </div>
+      </div>
+
+      <form id="addPassiveForm" class="flex flex-col sm:flex-row gap-2 mb-3">
+        <input
+          id="passiveInput"
+          type="text"
+          placeholder="Agregar una o varias rutas (ej: 494 o 494, 501 533)..."
+          class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+        />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition shadow-sm whitespace-nowrap cursor-pointer">
+          + Agregar Pasivas
+        </button>
+      </form>
+
+      <div id="passiveChips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scroll p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+        <!-- Renderizado dinámico -->
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- PESTAÑA 1: SEMM                                                    -->
+    <!-- ================================================================== -->
+    <main id="panelSemm" class="space-y-6">
+      <!-- Carga de archivo SEMM -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Reporte SEMM — Detalle Socios por Convenio</h2>
+            <p class="text-xs text-slate-500">Soporta archivos <strong>.rtf</strong> y <strong>.txt</strong> (codificación Windows-1252 / RTF con decodificación de Ñ y tildes).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="semmFileBadge" class="hidden text-xs font-semibold px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 truncate max-w-[220px]"></span>
+            <button id="btnSemmLoadSample" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 hover:border-slate-300 transition shadow-sm cursor-pointer">
+              Cargar ejemplo SEMM
+            </button>
+            <button id="btnSemmClear" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-rose-600 text-sm font-medium hover:bg-rose-50 hover:border-rose-200 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
+              Limpiar
+            </button>
+            <button id="btnSemmExportCsv" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm cursor-pointer">
+              Exportar CSV por Ruta
+            </button>
+          </div>
+        </div>
+
+        <label id="semmDropZone" for="semmFileInput" class="flex flex-col sm:flex-row items-center justify-center gap-3 w-full py-6 px-4 transition bg-slate-50 border-2 border-slate-300 border-dashed rounded-xl cursor-pointer hover:border-indigo-500 hover:bg-indigo-50/40">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <div class="text-center sm:text-left">
+            <p class="text-sm font-medium text-slate-700">
+              Arrastrá tu archivo <span class="text-indigo-600 font-semibold">.rtf</span> o <span class="text-indigo-600 font-semibold">.txt</span> de SEMM acá
+            </p>
+            <p class="text-xs text-slate-500">o hacé clic para seleccionarlo desde tu equipo</p>
+          </div>
+          <input id="semmFileInput" type="file" accept=".rtf,.txt" class="hidden" />
+        </label>
+
+        <div id="semmReportMeta" class="mt-3 text-xs text-slate-500">
+          Esperando archivo de SEMM con formato <strong>"Detalle Socios por Convenio"</strong>.
+        </div>
+      </section>
+
+      <!-- KPIs SEMM -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Socios</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </span>
+          </div>
+          <div id="semmKpiTotalPeople" class="text-3xl font-extrabold text-slate-900">0</div>
+          <div class="flex flex-wrap items-center gap-2 mt-2 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              Activos: <strong id="semmKpiActivePeople">0</strong>
+            </span>
+            <span class="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+              Pasivos: <strong id="semmKpiPassivePeople">0</strong>
+            </span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Rutas Distintas</span>
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+            </span>
+          </div>
+          <div id="semmKpiTotalRoutes" class="text-3xl font-extrabold text-slate-900">0</div>
+          <div class="flex flex-wrap items-center gap-2 mt-2 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              Activas: <strong id="semmKpiActiveRoutes">0</strong>
+            </span>
+            <span class="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+              Pasivas: <strong id="semmKpiPassiveRoutes">0</strong>
+            </span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total General $</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
+          <div id="semmKpiTotalAmount" class="text-3xl font-extrabold text-slate-900">$ 0,00</div>
+          <div class="flex flex-wrap items-center gap-2 mt-2 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              Activos: <strong id="semmKpiActiveAmount">$ 0,00</strong>
+            </span>
+            <span class="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+              Pasivos: <strong id="semmKpiPassiveAmount">$ 0,00</strong>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Barra de proporción SEMM -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <div class="flex justify-between text-xs font-semibold mb-1.5">
+            <span class="text-slate-700">Proporción por Socios</span>
+            <span>
+              <span class="text-emerald-600" id="semmPctActivePeople">0%</span> Activos ·
+              <span class="text-amber-600" id="semmPctPassivePeople">0%</span> Pasivos
+            </span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
+            <div id="semmBarActivePeople" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+            <div id="semmBarPassivePeople" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs font-semibold mb-1.5">
+            <span class="text-slate-700">Proporción por Monto Total</span>
+            <span>
+              <span class="text-emerald-600" id="semmPctActiveAmount">0%</span> Activos ·
+              <span class="text-amber-600" id="semmPctPassiveAmount">0%</span> Pasivos
+            </span>
+          </div>
+          <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
+            <div id="semmBarActiveAmount" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+            <div id="semmBarPassiveAmount" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tablas SEMM (Sub-vistas) -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start">
+            <button id="semmTabRoutes" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer">
+              Resumen por Ruta
+            </button>
+            <button id="semmTabMembers" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+              Detalle de Socios
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <select id="semmStatusFilter" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+              <option value="ALL">Estado: Todos</option>
+              <option value="ACTIVE">Solo Activos</option>
+              <option value="PASSIVE">Solo Pasivos</option>
+            </select>
+            <div class="relative">
+              <input id="semmSearchInput" type="text" placeholder="Buscar ruta, nombre, apellido o socio..." class="w-full sm:w-72 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-vista 1: Resumen por Ruta SEMM -->
+        <div id="semmViewRoutes" class="overflow-x-auto custom-scroll">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+              <tr>
+                <th data-semm-sort="ruta" class="semm-sortable px-4 py-3 text-left font-bold cursor-pointer hover:text-slate-900 select-none">Ruta ↕</th>
+                <th data-semm-sort="estado" class="semm-sortable px-4 py-3 text-center font-bold cursor-pointer hover:text-slate-900 select-none">Estado (clic alternar)</th>
+                <th data-semm-sort="count" class="semm-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">Personas ↕</th>
+                <th data-semm-sort="cuota" class="semm-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">Cuota ↕</th>
+                <th data-semm-sort="odontologia" class="semm-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">Odontología ↕</th>
+                <th data-semm-sort="asViaje" class="semm-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">As. Viaje ↕</th>
+                <th data-semm-sort="varios" class="semm-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">Varios ↕</th>
+                <th data-semm-sort="areaProtegida" class="semm-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">Área Prot. ↕</th>
+                <th data-semm-sort="total" class="semm-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">Total Ruta ↕</th>
+                <th class="px-4 py-3 text-center font-bold">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="semmRoutesTableBody" class="divide-y divide-slate-100 bg-white">
+              <tr>
+                <td colspan="10" class="px-6 py-12 text-center text-slate-400">
+                  Subí un archivo <strong>.rtf</strong> / <strong>.txt</strong> de SEMM o presioná <strong>"Cargar ejemplo SEMM"</strong>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Sub-vista 2: Detalle de Socios SEMM -->
+        <div id="semmViewMembers" class="hidden overflow-x-auto custom-scroll">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left font-bold">Ruta</th>
+                <th class="px-4 py-3 text-center font-bold">Estado</th>
+                <th class="px-4 py-3 text-right font-bold">Socio</th>
+                <th class="px-4 py-3 text-left font-bold">Nombre</th>
+                <th class="px-4 py-3 text-left font-bold">Apellido</th>
+                <th class="px-4 py-3 text-right font-bold">Cuota</th>
+                <th class="px-4 py-3 text-right font-bold">Odontología</th>
+                <th class="px-4 py-3 text-right font-bold">As. Viaje</th>
+                <th class="px-4 py-3 text-right font-bold">Varios</th>
+                <th class="px-4 py-3 text-right font-bold">Área Prot.</th>
+                <th class="px-4 py-3 text-right font-bold">Total</th>
+                <th class="px-4 py-3 text-center font-bold">Inicio</th>
+              </tr>
+            </thead>
+            <tbody id="semmMembersTableBody" class="divide-y divide-slate-100 bg-white">
+              <tr>
+                <td colspan="12" class="px-6 py-12 text-center text-slate-400">
+                  No hay socios cargados todavía.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex flex-wrap justify-between gap-2">
+          <span id="semmFooterInfo">Mostrando 0 registros</span>
+          <span>Los totales se actualizan al instante si cambiás el estado Activo/Pasivo de una ruta.</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================================================================== -->
+    <!-- PESTAÑA 2: MARTINELLI                                              -->
+    <!-- ================================================================== -->
+    <main id="panelMartinelli" class="hidden space-y-6">
+      <!-- Carga de archivo Martinelli -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Reporte Martinelli — 2 Columnas (RUTA / IMPORTE)</h2>
+            <p class="text-xs text-slate-500">Soporta archivos <strong>.txt</strong> o <strong>.csv</strong> con formato <code>RUTA  IMPORTE</code> por línea. Si una ruta se repite, se agrupan y suman sus importes.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="martFileBadge" class="hidden text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 truncate max-w-[220px]"></span>
+            <button id="btnMartLoadSample" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 hover:border-slate-300 transition shadow-sm cursor-pointer">
+              Cargar ejemplo Martinelli
+            </button>
+            <button id="btnMartClear" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-rose-600 text-sm font-medium hover:bg-rose-50 hover:border-rose-200 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
+              Limpiar
+            </button>
+            <button id="btnMartExportCsv" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm cursor-pointer">
+              Exportar CSV Martinelli
+            </button>
+          </div>
+        </div>
+
+        <label id="martDropZone" for="martFileInput" class="flex flex-col sm:flex-row items-center justify-center gap-3 w-full py-6 px-4 transition bg-slate-50 border-2 border-slate-300 border-dashed rounded-xl cursor-pointer hover:border-indigo-500 hover:bg-indigo-50/40">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <div class="text-center sm:text-left">
+            <p class="text-sm font-medium text-slate-700">
+              Arrastrá tu archivo <span class="text-indigo-600 font-semibold">.txt</span> o <span class="text-indigo-600 font-semibold">.csv</span> de Martinelli acá
+            </p>
+            <p class="text-xs text-slate-500">Ejemplo de línea: <code class="bg-slate-200/70 px-1 rounded">179    227.60</code></p>
+          </div>
+          <input id="martFileInput" type="file" accept=".txt,.csv" class="hidden" />
+        </label>
+
+        <div id="martReportMeta" class="mt-3 text-xs text-slate-500">
+          Esperando archivo de Martinelli (2 columnas: RUTA e IMPORTE).
+        </div>
+      </section>
+
+      <!-- KPIs Martinelli -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Rutas Distintas</span>
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+            </span>
+          </div>
+          <div id="martKpiTotalRoutes" class="text-3xl font-extrabold text-slate-900">0</div>
+          <div class="flex flex-wrap items-center gap-2 mt-2 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              Activas: <strong id="martKpiActiveRoutes">0</strong>
+            </span>
+            <span class="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+              Pasivas: <strong id="martKpiPassiveRoutes">0</strong>
+            </span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total General $</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
+          <div id="martKpiTotalAmount" class="text-3xl font-extrabold text-slate-900">$ 0,00</div>
+          <div class="flex flex-wrap items-center gap-2 mt-2 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+              Activos: <strong id="martKpiActiveAmount">$ 0,00</strong> (<span id="martKpiActivePct">0%</span>)
+            </span>
+            <span class="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+              Pasivos: <strong id="martKpiPassiveAmount">$ 0,00</strong> (<span id="martKpiPassivePct">0%</span>)
+            </span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Promedio por Ruta</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+              </svg>
+            </span>
+          </div>
+          <div id="martKpiAvgRoute" class="text-3xl font-extrabold text-slate-900">$ 0,00</div>
+          <div class="mt-2 text-xs text-slate-500">
+            Calculado sobre <strong id="martKpiTotalRecords">0</strong> registro(s) leído(s).
+          </div>
+        </div>
+      </section>
+
+      <!-- Barra de proporción Martinelli -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex justify-between text-xs font-semibold mb-1.5">
+          <span class="text-slate-700">Proporción por Importe — Activos vs. Pasivos (Martinelli)</span>
+          <span>
+            <span class="text-emerald-600" id="martBarLabelActive">0%</span> Activos ·
+            <span class="text-amber-600" id="martBarLabelPassive">0%</span> Pasivos
+          </span>
+        </div>
+        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
+          <div id="martBarActive" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+          <div id="martBarPassive" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- Tabla Martinelli -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Rutas de Martinelli</h3>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <select id="martStatusFilter" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+              <option value="ALL">Estado: Todos</option>
+              <option value="ACTIVE">Solo Activos</option>
+              <option value="PASSIVE">Solo Pasivos</option>
+            </select>
+            <div class="relative">
+              <input id="martSearchInput" type="text" placeholder="Buscar número de ruta..." class="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scroll">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+              <tr>
+                <th data-mart-sort="ruta" class="mart-sortable px-4 py-3 text-left font-bold cursor-pointer hover:text-slate-900 select-none">Ruta ↕</th>
+                <th class="px-4 py-3 text-center font-bold">Estado (clic alternar)</th>
+                <th class="px-4 py-3 text-right font-bold">Registros</th>
+                <th data-mart-sort="importe" class="mart-sortable px-4 py-3 text-right font-bold cursor-pointer hover:text-slate-900 select-none">Importe ($) ↕</th>
+                <th class="px-4 py-3 text-right font-bold">% del Total</th>
+              </tr>
+            </thead>
+            <tbody id="martTableBody" class="divide-y divide-slate-100 bg-white">
+              <tr>
+                <td colspan="5" class="px-6 py-12 text-center text-slate-400">
+                  Subí un archivo <strong>.txt</strong> de Martinelli o presioná <strong>"Cargar ejemplo Martinelli"</strong>.
+                </td>
+              </tr>
+            </tbody>
+            <tfoot id="martTableFoot" class="hidden bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
+              <tr>
+                <td class="px-4 py-3 text-left" colspan="2">Total filtrado (<span id="martFootRoutes">0</span> rutas)</td>
+                <td class="px-4 py-3 text-right" id="martFootRecords">0</td>
+                <td class="px-4 py-3 text-right font-mono" id="martFootAmount">$ 0,00</td>
+                <td class="px-4 py-3 text-right font-mono" id="martFootPct">0,00%</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex flex-wrap justify-between gap-2">
+          <span id="martFooterInfo">Mostrando 0 rutas</span>
+          <span>Al cambiar el estado de una ruta aquí también se actualiza automáticamente en SEMM.</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal para ver los socios de una ruta específica (SEMM) -->
+  <div id="routeModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-lg font-bold text-slate-900">Socios de la Ruta</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="btnCloseModal" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center text-xl font-bold cursor-pointer">&times;</button>
+      </div>
+      <div class="overflow-y-auto custom-scroll flex-1">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-xs uppercase sticky top-0">
+            <tr>
+              <th class="px-4 py-2.5 text-right font-bold">Socio</th>
+              <th class="px-4 py-2.5 text-left font-bold">Nombre</th>
+              <th class="px-4 py-2.5 text-left font-bold">Apellido</th>
+              <th class="px-4 py-2.5 text-right font-bold">Cuota</th>
+              <th class="px-4 py-2.5 text-right font-bold">Odontología</th>
+              <th class="px-4 py-2.5 text-right font-bold">As. Viaje</th>
+              <th class="px-4 py-2.5 text-right font-bold">Varios</th>
+              <th class="px-4 py-2.5 text-right font-bold">Área Prot.</th>
+              <th class="px-4 py-2.5 text-right font-bold">Total</th>
+              <th class="px-4 py-2.5 text-center font-bold">Inicio</th>
+            </tr>
+          </thead>
+          <tbody id="modalTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de configuración de Token de GitHub -->
+  <div id="githubModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Guardar rutas pasivas en GitHub</h3>
+          <p class="text-xs text-slate-500">Se guarda en <code id="ghRepoTargetLabel" class="bg-slate-100 px-1 rounded"></code></p>
+        </div>
+        <button id="btnCloseGithubModal" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center text-xl font-bold cursor-pointer">&times;</button>
+      </div>
+
+      <div class="p-6 space-y-4 text-sm">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
+          <p class="font-bold text-slate-800">Cómo crear el token (se hace una sola vez por PC):</p>
+          <ol class="list-decimal list-inside space-y-1">
+            <li>Abrí <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-semibold hover:underline">GitHub → New fine-grained token</a>.</li>
+            <li>En <strong>Repository access</strong>, elegí <em>Only select repositories</em> y seleccioná este repo.</li>
+            <li>En <strong>Permissions → Repository permissions → Contents</strong>, elegí <strong>Read and write</strong>.</li>
+            <li>Generá el token y pegalo abajo. Se guarda solo en el <code class="bg-slate-200/70 px-1 rounded">localStorage</code> de este navegador.</li>
+          </ol>
+        </div>
+
+        <form id="githubTokenForm" class="space-y-3">
+          <div>
+            <label for="ghTokenInput" class="block text-xs font-bold text-slate-700 mb-1">Personal Access Token (Fine-grained)</label>
+            <input
+              id="ghTokenInput"
+              type="password"
+              autocomplete="off"
+              placeholder="github_pat_..."
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="btnClearGithubToken" type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer">
+              Borrar token guardado
+            </button>
+            <div class="flex items-center gap-2">
+              <button id="btnCancelGithubModal" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+                Cancelar
+              </button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm cursor-pointer">
+                Guardar token
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación para descartar cambios locales al recargar nube -->
+  <div id="confirmReloadModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">¿Reemplazar cambios locales con la nube?</h3>
+      <p class="text-xs text-slate-600">
+        Tenés modificaciones en las rutas pasivas que todavía no se guardaron en GitHub. Si recargás desde la nube ahora, se aplicará la lista guardada en <code class="bg-slate-100 px-1 rounded">rutas_pasivas.json</code>.
+      </p>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelReload" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">
+          Cancelar
+        </button>
+        <button id="btnConfirmReload" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-sm cursor-pointer">
+          Sí, cargar desde GitHub
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notificaciones (reemplaza alert) -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all"></div>
+
+  <script>
+    // =========================================================================
+    // ESTADO GLOBAL Y CONFIGURACIÓN COMPARTIDA
+    // =========================================================================
+    const STORAGE_KEY = 'semm_martinelli_rutas_pasivas_v1';
+    const STORAGE_META_KEY = 'semm_martinelli_rutas_meta_v1';
+    const STORAGE_TOKEN_KEY = 'semm_martinelli_gh_token_v1';
+
+    const DEFAULT_GITHUB_CONFIG = {
+      owner: 'liottinicolas',
+      repo: 'analizador-semm-martinelli',
+      branch: 'main',
+      filePath: 'rutas_pasivas.json'
+    };
+
+    function detectGithubConfig() {
+      const host = window.location.hostname || '';
+      if (host.endsWith('.github.io')) {
+        const owner = host.slice(0, -'.github.io'.length);
+        const parts = (window.location.pathname || '').split('/').filter(Boolean);
+        const repo = parts.length > 0 ? parts[0] : host;
+        return { ...DEFAULT_GITHUB_CONFIG, owner, repo };
+      }
+      return { ...DEFAULT_GITHUB_CONFIG };
+    }
+
+    const GITHUB_CONFIG = detectGithubConfig();
+
+    const DEFAULT_PASSIVE_ROUTES = [
+      277, 488, 492, 545, 572, 576, 857, 4005, 4015, 4019, 4075, 4083, 4095, 27666, 35871, 35875
+    ];
+
+    let passiveRoutes = loadPassiveRoutes();
+    let syncMeta = loadSyncMeta();
+    let cloudStatus = 'checking'; // 'checking' | 'synced' | 'dirty' | 'local' | 'saving'
+    let pendingSaveAfterToken = false;
+
+    // Estado SEMM
+    let semmMembers = [];
+    let semmRoutesSummary = [];
+    let semmSubTab = 'routes'; // 'routes' | 'members'
+    let semmSort = { key: 'ruta', dir: 'asc' };
+
+    // Estado Martinelli
+    let martRoutes = []; // [{ ruta, registros, importe }]
+    let martTotalRecords = 0;
+    let martSort = { key: 'ruta', dir: 'asc' };
+
+    // =========================================================================
+    // UTILIDADES GENERALES
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const styles = {
+        success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+        error: 'bg-rose-50 border-rose-200 text-rose-800',
+        warning: 'bg-amber-50 border-amber-200 text-amber-800',
+        info: 'bg-indigo-50 border-indigo-200 text-indigo-800'
+      };
+      box.className = `fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all ${styles[type] || styles.info}`;
+      box.textContent = message;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 3800);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeRoutes(list) {
+      return Array.from(
+        new Set(
+          (Array.isArray(list) ? list : [])
+            .map(n => parseInt(n, 10))
+            .filter(n => !Number.isNaN(n) && n > 0)
+        )
+      ).sort((a, b) => a - b);
+    }
+
+    function routesEqual(a, b) {
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function base64ToUtf8(b64) {
+      const clean = String(b64).replace(/\s+/g, '');
+      const binary = atob(clean);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new TextDecoder().decode(bytes);
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    function formatMoney(num) {
+      return '$ ' + Number(num || 0).toLocaleString('es-UY', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatNum(num) {
+      return Number(num || 0).toLocaleString('es-UY', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function parseFlexibleAmount(str) {
+      let s = String(str).trim().replace(/\s+/g, '');
+      if (s.includes(',') && s.includes('.')) {
+        if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+          s = s.replace(/\./g, '').replace(',', '.');
+        } else {
+          s = s.replace(/,/g, '');
+        }
+      } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+      }
+      const val = parseFloat(s);
+      return Number.isNaN(val) ? 0 : val;
+    }
+
+    // =========================================================================
+    // NAVEGACIÓN ENTRE PESTAÑAS PRINCIPALES (SEMM / MARTINELLI)
+    // =========================================================================
+    const mainTabSemm = document.getElementById('mainTabSemm');
+    const mainTabMartinelli = document.getElementById('mainTabMartinelli');
+    const panelSemm = document.getElementById('panelSemm');
+    const panelMartinelli = document.getElementById('panelMartinelli');
+
+    function switchMainTab(tab) {
+      if (tab === 'semm') {
+        panelSemm.classList.remove('hidden');
+        panelMartinelli.classList.add('hidden');
+        mainTabSemm.className = 'flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-indigo-700 shadow-sm transition cursor-pointer';
+        mainTabSemm.querySelector('span').className = 'w-2 h-2 rounded-full bg-indigo-600';
+        mainTabMartinelli.className = 'flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        mainTabMartinelli.querySelector('span').className = 'w-2 h-2 rounded-full bg-slate-400';
+      } else {
+        panelMartinelli.classList.remove('hidden');
+        panelSemm.classList.add('hidden');
+        mainTabMartinelli.className = 'flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-indigo-700 shadow-sm transition cursor-pointer';
+        mainTabMartinelli.querySelector('span').className = 'w-2 h-2 rounded-full bg-indigo-600';
+        mainTabSemm.className = 'flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        mainTabSemm.querySelector('span').className = 'w-2 h-2 rounded-full bg-slate-400';
+      }
+    }
+
+    mainTabSemm.addEventListener('click', () => switchMainTab('semm'));
+    mainTabMartinelli.addEventListener('click', () => switchMainTab('martinelli'));
+
+    // =========================================================================
+    // PANEL COMPARTIDO DE RUTAS PASIVAS (localStorage + GitHub + JSON)
+    // =========================================================================
+    function loadPassiveRoutes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return normalizeRoutes(parsed);
+          }
+        }
+      } catch (e) {
+        console.warn('Error leyendo localStorage:', e);
+      }
+      return normalizeRoutes(DEFAULT_PASSIVE_ROUTES);
+    }
+
+    function loadSyncMeta() {
+      try {
+        const raw = localStorage.getItem(STORAGE_META_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              dirty: Boolean(parsed.dirty),
+              lastSyncedRoutes: Array.isArray(parsed.lastSyncedRoutes) ? normalizeRoutes(parsed.lastSyncedRoutes) : null,
+              updatedAt: parsed.updatedAt || null,
+              sha: parsed.sha || null
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Error leyendo meta localStorage:', e);
+      }
+      return { dirty: false, lastSyncedRoutes: null, updatedAt: null, sha: null };
+    }
+
+    function saveSyncMeta() {
+      try {
+        localStorage.setItem(STORAGE_META_KEY, JSON.stringify(syncMeta));
+      } catch (e) {
+        console.warn('Error guardando meta localStorage:', e);
+      }
+    }
+
+    function getGithubToken() {
+      try {
+        return (localStorage.getItem(STORAGE_TOKEN_KEY) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function setGithubToken(token) {
+      try {
+        const clean = String(token || '').trim();
+        if (clean) localStorage.setItem(STORAGE_TOKEN_KEY, clean);
+        else localStorage.removeItem(STORAGE_TOKEN_KEY);
+      } catch (e) {
+        console.warn('Error guardando token:', e);
+      }
+      updateTokenIndicator();
+    }
+
+    function updateTokenIndicator() {
+      const hasToken = Boolean(getGithubToken());
+      const dot = document.getElementById('tokenStatusDot');
+      dot.className = hasToken
+        ? 'w-2 h-2 rounded-full bg-emerald-500'
+        : 'w-2 h-2 rounded-full bg-slate-300';
+    }
+
+    function updateCloudSyncUI() {
+      const badge = document.getElementById('cloudSyncBadge');
+      const dot = document.getElementById('cloudSyncDot');
+      const text = document.getElementById('cloudSyncText');
+      const unsavedDot = document.getElementById('unsavedDot');
+      const btnSave = document.getElementById('btnSaveCloud');
+      const btnSaveLabel = document.getElementById('btnSaveCloudLabel');
+
+      const dateStr = formatShortDate(syncMeta.updatedAt);
+
+      if (cloudStatus === 'saving') {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse';
+        text.textContent = 'Guardando en GitHub...';
+        badge.title = '';
+        btnSave.disabled = true;
+        btnSaveLabel.textContent = 'Guardando...';
+        unsavedDot.classList.add('hidden');
+        return;
+      }
+
+      btnSave.disabled = false;
+      btnSaveLabel.textContent = 'Guardar en GitHub';
+
+      if (cloudStatus === 'checking') {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400 animate-pulse';
+        text.textContent = 'Sincronizando nube...';
+        badge.title = '';
+        unsavedDot.classList.add('hidden');
+      } else if (syncMeta.dirty) {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        text.textContent = 'Cambios locales sin subir';
+        badge.title = 'Guardado en este navegador. Hacé clic en "Guardar en GitHub" para compartirlo en todas las PCs.';
+        unsavedDot.classList.remove('hidden');
+      } else if (cloudStatus === 'synced') {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        text.textContent = dateStr ? `Sincronizado (${dateStr})` : 'Sincronizado con GitHub';
+        badge.title = `Archivo ${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/${GITHUB_CONFIG.filePath}`;
+        unsavedDot.classList.add('hidden');
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+        text.textContent = 'Guardado local';
+        badge.title = 'Sin conexión con GitHub. Tus cambios se guardan en localStorage y podés exportar JSON.';
+        unsavedDot.classList.add('hidden');
+      }
+    }
+
+    function savePassiveRoutes(markDirty = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(passiveRoutes));
+      } catch (e) {
+        console.warn('Error guardando localStorage:', e);
+      }
+      if (markDirty) {
+        if (syncMeta.lastSyncedRoutes && routesEqual(passiveRoutes, syncMeta.lastSyncedRoutes)) {
+          syncMeta.dirty = false;
+        } else {
+          syncMeta.dirty = true;
+        }
+        saveSyncMeta();
+      }
+      updateCloudSyncUI();
+    }
+
+    function parseRoutesPayload(rawText) {
+      const trimmed = String(rawText || '').trim();
+      if (!trimmed) return null;
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return { routes: normalizeRoutes(parsed), updatedAt: null };
+        }
+        if (parsed && Array.isArray(parsed.rutasPasivas)) {
+          return { routes: normalizeRoutes(parsed.rutasPasivas), updatedAt: parsed.updatedAt || null };
+        }
+      } catch (_) {
+        // Fallback: lista de números separados por comas, espacios o saltos de línea
+        const nums = trimmed.split(/[\s,;]+/).map(s => parseInt(s, 10)).filter(n => !Number.isNaN(n) && n > 0);
+        if (nums.length > 0) {
+          return { routes: normalizeRoutes(nums), updatedAt: null };
+        }
+      }
+      return null;
+    }
+
+    function buildPassiveJsonString() {
+      return JSON.stringify(
+        {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          rutasPasivas: passiveRoutes
+        },
+        null,
+        2
+      ) + '\n';
+    }
+
+    function getGithubApiUrl() {
+      const { owner, repo, filePath } = GITHUB_CONFIG;
+      return `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath}`;
+    }
+
+    async function fetchCloudPassiveRoutes() {
+      const token = getGithubToken();
+      const apiHeaders = { Accept: 'application/vnd.github+json' };
+      if (token) apiHeaders.Authorization = `Bearer ${token}`;
+
+      // 1) Intentar GitHub Contents API (siempre actualizado al instante, sin demora de caché de GitHub Pages)
+      try {
+        const res = await fetch(`${getGithubApiUrl()}?ref=${encodeURIComponent(GITHUB_CONFIG.branch)}`, {
+          headers: apiHeaders,
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.content) {
+            const decoded = base64ToUtf8(data.content);
+            const payload = parseRoutesPayload(decoded);
+            if (payload) {
+              return { routes: payload.routes, updatedAt: payload.updatedAt, sha: data.sha || null };
+            }
+          }
+        }
+      } catch (_) {
+        // Continuar al fallback relativo
+      }
+
+      // 2) Fallback: archivo estático junto al index.html (funciona en GitHub Pages o servidor local)
+      if (window.location.protocol !== 'file:') {
+        const res = await fetch(`./${GITHUB_CONFIG.filePath}?t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const text = await res.text();
+          const payload = parseRoutesPayload(text);
+          if (payload) {
+            return { routes: payload.routes, updatedAt: payload.updatedAt, sha: null };
+          }
+        }
+      }
+
+      return null;
+    }
+
+    async function syncFromCloud({ forceOverwrite = false, silent = false } = {}) {
+      cloudStatus = 'checking';
+      updateCloudSyncUI();
+
+      try {
+        const remote = await fetchCloudPassiveRoutes();
+        if (!remote) {
+          cloudStatus = 'local';
+          updateCloudSyncUI();
+          if (!silent) showToast('No se pudo leer rutas_pasivas.json desde GitHub (usando copia local).', 'warning');
+          return;
+        }
+
+        const localMatchesRemote = routesEqual(passiveRoutes, remote.routes);
+        syncMeta.lastSyncedRoutes = remote.routes;
+        syncMeta.updatedAt = remote.updatedAt;
+        if (remote.sha) syncMeta.sha = remote.sha;
+
+        if (forceOverwrite || !syncMeta.dirty || localMatchesRemote) {
+          const changed = !localMatchesRemote;
+          passiveRoutes = [...remote.routes];
+          syncMeta.dirty = false;
+          savePassiveRoutes(false);
+          saveSyncMeta();
+          cloudStatus = 'synced';
+          updateCloudSyncUI();
+          recalculateAll();
+          if (!silent) {
+            showToast(`Se cargaron ${passiveRoutes.length} rutas pasivas desde GitHub.`, 'success');
+          } else if (changed) {
+            showToast(`Rutas pasivas actualizadas desde GitHub (${passiveRoutes.length}).`, 'info');
+          }
+        } else {
+          // Hay cambios locales pendientes y difieren de la nube: preservar los locales
+          saveSyncMeta();
+          cloudStatus = 'dirty';
+          updateCloudSyncUI();
+          if (!silent) {
+            showToast('Tenés cambios locales sin subir. Usá "Guardar en GitHub" o confirmá recargar.', 'warning');
+          }
+        }
+      } catch (err) {
+        console.warn('Error sincronizando con GitHub:', err);
+        cloudStatus = 'local';
+        updateCloudSyncUI();
+        if (!silent) showToast('Error al conectar con GitHub.', 'error');
+      }
+    }
+
+    async function saveToGithub() {
+      const token = getGithubToken();
+      if (!token) {
+        pendingSaveAfterToken = true;
+        openGithubModal();
+        return;
+      }
+
+      cloudStatus = 'saving';
+      updateCloudSyncUI();
+
+      try {
+        const apiUrl = getGithubApiUrl();
+        const headers = {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        };
+
+        // Obtener el último SHA para evitar conflictos si alguien actualizó antes
+        let latestSha = syncMeta.sha || null;
+        const headRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(GITHUB_CONFIG.branch)}`, {
+          headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` },
+          cache: 'no-store'
+        });
+        if (headRes.ok) {
+          const headData = await headRes.json();
+          latestSha = headData.sha || null;
+        } else if (headRes.status === 404) {
+          latestSha = null;
+        } else if (headRes.status === 401 || headRes.status === 403) {
+          throw new Error('AUTH_ERROR');
+        }
+
+        const nowIso = new Date().toISOString();
+        const jsonContent = JSON.stringify(
+          {
+            version: 1,
+            updatedAt: nowIso,
+            rutasPasivas: passiveRoutes
+          },
+          null,
+          2
+        ) + '\n';
+
+        const body = {
+          message: `Actualizar rutas pasivas (${passiveRoutes.length} rutas)`,
+          content: utf8ToBase64(jsonContent),
+          branch: GITHUB_CONFIG.branch
+        };
+        if (latestSha) body.sha = latestSha;
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(body)
+        });
+
+        if (putRes.status === 401 || putRes.status === 403) {
+          throw new Error('AUTH_ERROR');
+        }
+        if (!putRes.ok) {
+          const errJson = await putRes.json().catch(() => ({}));
+          throw new Error(errJson.message || `HTTP ${putRes.status}`);
+        }
+
+        const putData = await putRes.json();
+        syncMeta.dirty = false;
+        syncMeta.lastSyncedRoutes = [...passiveRoutes];
+        syncMeta.updatedAt = nowIso;
+        syncMeta.sha = putData?.content?.sha || latestSha;
+        saveSyncMeta();
+        cloudStatus = 'synced';
+        updateCloudSyncUI();
+        showToast(`¡Listo! ${passiveRoutes.length} rutas pasivas guardadas en GitHub.`, 'success');
+      } catch (err) {
+        cloudStatus = syncMeta.dirty ? 'dirty' : 'local';
+        updateCloudSyncUI();
+        if (err.message === 'AUTH_ERROR') {
+          showToast('Token inválido o sin permiso "Contents: Read and write" en este repo.', 'error');
+          openGithubModal();
+        } else {
+          showToast(`No se pudo guardar en GitHub: ${err.message}`, 'error');
+        }
+      }
+    }
+
+    function openGithubModal() {
+      document.getElementById('ghRepoTargetLabel').textContent =
+        `${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/${GITHUB_CONFIG.filePath}`;
+      document.getElementById('ghTokenInput').value = getGithubToken();
+      document.getElementById('githubModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('ghTokenInput').focus(), 50);
+    }
+
+    function closeGithubModal() {
+      document.getElementById('githubModal').classList.add('hidden');
+      pendingSaveAfterToken = false;
+    }
+
+    function isPassiveRoute(ruta) {
+      return passiveRoutes.includes(Number(ruta));
+    }
+
+    function toggleRouteStatus(ruta) {
+      const r = Number(ruta);
+      if (isPassiveRoute(r)) {
+        passiveRoutes = passiveRoutes.filter(x => x !== r);
+        showToast(`Ruta ${r} marcada como ACTIVA (en SEMM y Martinelli).`, 'success');
+      } else {
+        passiveRoutes.push(r);
+        passiveRoutes.sort((a, b) => a - b);
+        showToast(`Ruta ${r} marcada como PASIVA (en SEMM y Martinelli).`, 'warning');
+      }
+      savePassiveRoutes(true);
+      recalculateAll();
+    }
+
+    function renderPassiveChips() {
+      document.getElementById('passiveCountLabel').textContent = passiveRoutes.length;
+      const container = document.getElementById('passiveChips');
+      if (passiveRoutes.length === 0) {
+        container.innerHTML = '<span class="text-xs text-slate-400 italic px-1">No hay rutas pasivas configuradas. Todas las rutas se consideran activas.</span>';
+        return;
+      }
+      container.innerHTML = passiveRoutes.map(r => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+          ${r}
+          <button type="button" data-remove-route="${r}" class="hover:text-rose-700 hover:bg-amber-200/70 rounded-full w-4 h-4 inline-flex items-center justify-center leading-none cursor-pointer" title="Quitar de pasivas">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    // Eventos del panel de Rutas Pasivas
+    document.getElementById('passiveChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove-route]');
+      if (!btn) return;
+      const r = Number(btn.dataset.removeRoute);
+      passiveRoutes = passiveRoutes.filter(x => x !== r);
+      savePassiveRoutes(true);
+      recalculateAll();
+      showToast(`Ruta ${r} quitada de pasivas (ahora es ACTIVA).`, 'info');
+    });
+
+    document.getElementById('addPassiveForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('passiveInput');
+      const raw = input.value.trim();
+      if (!raw) return;
+      const nums = raw.split(/[\s,;]+/).map(s => parseInt(s, 10)).filter(n => !Number.isNaN(n) && n > 0);
+      if (nums.length === 0) {
+        showToast('Ingresá al menos un número de ruta válido.', 'error');
+        return;
+      }
+      let added = 0;
+      nums.forEach(n => {
+        if (!passiveRoutes.includes(n)) {
+          passiveRoutes.push(n);
+          added++;
+        }
+      });
+      passiveRoutes.sort((a, b) => a - b);
+      savePassiveRoutes(true);
+      input.value = '';
+      recalculateAll();
+      showToast(added > 0 ? `Se agregaron ${added} ruta(s) pasiva(s).` : 'Esas rutas ya estaban en la lista.', added > 0 ? 'success' : 'info');
+    });
+
+    document.getElementById('btnResetPassive').addEventListener('click', () => {
+      passiveRoutes = normalizeRoutes(DEFAULT_PASSIVE_ROUTES);
+      savePassiveRoutes(true);
+      recalculateAll();
+      showToast('Lista de rutas pasivas restaurada a las 16 iniciales.', 'info');
+    });
+
+    document.getElementById('btnSaveCloud').addEventListener('click', () => saveToGithub());
+
+    document.getElementById('btnReloadCloud').addEventListener('click', () => {
+      if (syncMeta.dirty) {
+        document.getElementById('confirmReloadModal').classList.remove('hidden');
+      } else {
+        syncFromCloud({ forceOverwrite: true, silent: false });
+      }
+    });
+
+    document.getElementById('btnCancelReload').addEventListener('click', () => {
+      document.getElementById('confirmReloadModal').classList.add('hidden');
+    });
+    document.getElementById('confirmReloadModal').addEventListener('click', (e) => {
+      if (e.target.id === 'confirmReloadModal') e.target.classList.add('hidden');
+    });
+    document.getElementById('btnConfirmReload').addEventListener('click', () => {
+      document.getElementById('confirmReloadModal').classList.add('hidden');
+      syncFromCloud({ forceOverwrite: true, silent: false });
+    });
+
+    document.getElementById('btnExportPassiveJson').addEventListener('click', () => {
+      const content = buildPassiveJsonString();
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'rutas_pasivas.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo rutas_pasivas.json exportado.', 'success');
+    });
+
+    document.getElementById('importPassiveInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const payload = parseRoutesPayload(ev.target.result);
+        if (!payload) {
+          showToast('El archivo no contiene una lista válida de rutas pasivas.', 'error');
+          return;
+        }
+        passiveRoutes = payload.routes;
+        savePassiveRoutes(true);
+        recalculateAll();
+        showToast(`Se importaron ${passiveRoutes.length} rutas pasivas.`, 'success');
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    document.getElementById('btnConfigGithub').addEventListener('click', () => {
+      pendingSaveAfterToken = false;
+      openGithubModal();
+    });
+    document.getElementById('btnCloseGithubModal').addEventListener('click', closeGithubModal);
+    document.getElementById('btnCancelGithubModal').addEventListener('click', closeGithubModal);
+    document.getElementById('githubModal').addEventListener('click', (e) => {
+      if (e.target.id === 'githubModal') closeGithubModal();
+    });
+
+    document.getElementById('githubTokenForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = document.getElementById('ghTokenInput').value.trim();
+      if (!val) {
+        showToast('Pegá un token válido o usá "Borrar token guardado".', 'warning');
+        return;
+      }
+      const shouldSaveNow = pendingSaveAfterToken;
+      setGithubToken(val);
+      closeGithubModal();
+      showToast('Token guardado en este navegador.', 'success');
+      if (shouldSaveNow) {
+        saveToGithub();
+      }
+    });
+
+    document.getElementById('btnClearGithubToken').addEventListener('click', () => {
+      setGithubToken('');
+      document.getElementById('ghTokenInput').value = '';
+      showToast('Token eliminado de este navegador.', 'info');
+    });
+
+    function recalculateAll() {
+      renderPassiveChips();
+      recalculateSemm();
+      recalculateMartinelli();
+    }
+
+    // =========================================================================
+    // LÓGICA PESTAÑA 1: SEMM
+    // =========================================================================
+    function rtfToPlainText(rtf) {
+      const win1252Map = {
+        'c1': 'Á', 'c9': 'É', 'cd': 'Í', 'd1': 'Ñ', 'd3': 'Ó', 'da': 'Ú', 'dc': 'Ü',
+        'e1': 'á', 'e9': 'é', 'ed': 'í', 'f1': 'ñ', 'f3': 'ó', 'fa': 'ú', 'fc': 'ü',
+        'aa': 'ª', 'ba': 'º', 'bf': '¿', 'a1': '¡', 'b0': '°', '93': '"', '94': '"',
+        '91': "'", '92': "'", '96': '-', '97': '-'
+      };
+      let text = rtf.replace(/\{\\\*?[^{}]*\}/g, (m) => {
+        if (/^\{(\\\*)?\\(fonttbl|colortbl|stylesheet|info|listtable|revtbl|rsidtbl|generator|themedata|colorschememapping|latentstyles|datastore)/.test(m)) {
+          return '';
+        }
+        return m;
+      });
+      text = text.replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => {
+        const lower = hex.toLowerCase();
+        if (win1252Map[lower]) return win1252Map[lower];
+        const code = parseInt(hex, 16);
+        return code >= 32 ? String.fromCharCode(code) : '';
+      });
+      text = text.replace(/\\u(-?\d+)\??/g, (_, codeStr) => {
+        let code = parseInt(codeStr, 10);
+        if (code < 0) code += 65536;
+        return String.fromCharCode(code);
+      });
+      text = text.replace(/\\(par|line|row|page|tab|cell)\b[ ]?/g, '\n');
+      text = text.replace(/\\\r?\n/g, '\n');
+      text = text.replace(/\\[a-zA-Z]+-?\d* ?/g, '');
+      text = text.replace(/\\([{}\\])/g, '$1');
+      text = text.replace(/[{}]/g, '');
+      return text;
+    }
+
+    function parseSemmContent(rawText) {
+      const plain = rawText.trimStart().startsWith('{\\rtf') ? rtfToPlainText(rawText) : rawText;
+      const lines = plain.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+
+      const meta = {};
+      for (let i = 0; i < Math.min(lines.length, 60); i++) {
+        if (lines[i].toLowerCase() === 'convenio' && lines[i + 1]) meta.convenio = lines[i + 1];
+        if (lines[i].toLowerCase() === 'emision' && lines[i + 1]) meta.emision = lines[i + 1];
+      }
+
+      const moneyRe = /^-?\d{1,3}(?:,\d{3})*\.\d{2}$|^-?\d+\.\d{2}$/;
+      const intRe = /^\d+$/;
+      const dateRe = /^\d{2}\/\d{2}\/\d{2}$/;
+
+      const parsed = [];
+      let i = 0;
+      while (i <= lines.length - 11) {
+        if (
+          moneyRe.test(lines[i]) &&
+          moneyRe.test(lines[i + 1]) &&
+          moneyRe.test(lines[i + 2]) &&
+          moneyRe.test(lines[i + 3]) &&
+          moneyRe.test(lines[i + 4]) &&
+          intRe.test(lines[i + 5]) &&
+          !/^p[aá]gina$/i.test(lines[i + 6]) &&
+          moneyRe.test(lines[i + 8]) &&
+          intRe.test(lines[i + 9]) &&
+          dateRe.test(lines[i + 10])
+        ) {
+          parsed.push({
+            cuota: parseFlexibleAmount(lines[i]),
+            odontologia: parseFlexibleAmount(lines[i + 1]),
+            asViaje: parseFlexibleAmount(lines[i + 2]),
+            varios: parseFlexibleAmount(lines[i + 3]),
+            areaProtegida: parseFlexibleAmount(lines[i + 4]),
+            socio: parseInt(lines[i + 5], 10),
+            nombre: lines[i + 6].replace(/\s+/g, ' ').trim(),
+            apellido: lines[i + 7].replace(/\s+/g, ' ').trim(),
+            total: parseFlexibleAmount(lines[i + 8]),
+            ruta: parseInt(lines[i + 9], 10),
+            inicio: lines[i + 10]
+          });
+          i += 11;
+        } else {
+          i += 1;
+        }
+      }
+      return { members: parsed, meta };
+    }
+
+    function recalculateSemm() {
+      const map = new Map();
+      for (const m of semmMembers) {
+        if (!map.has(m.ruta)) {
+          map.set(m.ruta, {
+            ruta: m.ruta, count: 0, cuota: 0, odontologia: 0,
+            asViaje: 0, varios: 0, areaProtegida: 0, total: 0,
+            estado: isPassiveRoute(m.ruta) ? 'PASSIVE' : 'ACTIVE'
+          });
+        }
+        const entry = map.get(m.ruta);
+        entry.count++;
+        entry.cuota += m.cuota;
+        entry.odontologia += m.odontologia;
+        entry.asViaje += m.asViaje;
+        entry.varios += m.varios;
+        entry.areaProtegida += m.areaProtegida;
+        entry.total += m.total;
+      }
+      semmRoutesSummary = Array.from(map.values());
+
+      // KPIs
+      let aP = 0, pP = 0, aA = 0, pA = 0, aR = 0, pR = 0;
+      for (const r of semmRoutesSummary) {
+        if (r.estado === 'PASSIVE') { pR++; pP += r.count; pA += r.total; }
+        else { aR++; aP += r.count; aA += r.total; }
+      }
+      const tP = aP + pP, tA = aA + pA, tR = aR + pR;
+
+      document.getElementById('semmKpiTotalPeople').textContent = tP.toLocaleString('es-UY');
+      document.getElementById('semmKpiActivePeople').textContent = aP.toLocaleString('es-UY');
+      document.getElementById('semmKpiPassivePeople').textContent = pP.toLocaleString('es-UY');
+      document.getElementById('semmKpiTotalRoutes').textContent = tR.toLocaleString('es-UY');
+      document.getElementById('semmKpiActiveRoutes').textContent = aR.toLocaleString('es-UY');
+      document.getElementById('semmKpiPassiveRoutes').textContent = pR.toLocaleString('es-UY');
+      document.getElementById('semmKpiTotalAmount').textContent = formatMoney(tA);
+      document.getElementById('semmKpiActiveAmount').textContent = formatMoney(aA);
+      document.getElementById('semmKpiPassiveAmount').textContent = formatMoney(pA);
+
+      const pctAP = tP > 0 ? (aP / tP) * 100 : 0;
+      const pctPP = tP > 0 ? (pP / tP) * 100 : 0;
+      const pctAA = tA > 0 ? (aA / tA) * 100 : 0;
+      const pctPA = tA > 0 ? (pA / tA) * 100 : 0;
+
+      document.getElementById('semmPctActivePeople').textContent = pctAP.toFixed(1) + '%';
+      document.getElementById('semmPctPassivePeople').textContent = pctPP.toFixed(1) + '%';
+      document.getElementById('semmBarActivePeople').style.width = pctAP + '%';
+      document.getElementById('semmBarPassivePeople').style.width = pctPP + '%';
+      document.getElementById('semmPctActiveAmount').textContent = pctAA.toFixed(1) + '%';
+      document.getElementById('semmPctPassiveAmount').textContent = pctPA.toFixed(1) + '%';
+      document.getElementById('semmBarActiveAmount').style.width = pctAA + '%';
+      document.getElementById('semmBarPassiveAmount').style.width = pctPA + '%';
+
+      const badge = document.getElementById('badgeCountSemm');
+      if (tR > 0) {
+        badge.textContent = tR;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      document.getElementById('btnSemmExportCsv').disabled = tR === 0;
+      document.getElementById('btnSemmClear').disabled = semmMembers.length === 0;
+
+      renderSemmRoutesTable();
+      renderSemmMembersTable();
+    }
+
+    function renderSemmRoutesTable() {
+      const tbody = document.getElementById('semmRoutesTableBody');
+      const q = document.getElementById('semmSearchInput').value.trim().toLowerCase();
+      const sf = document.getElementById('semmStatusFilter').value;
+
+      if (semmMembers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="px-6 py-12 text-center text-slate-400">Subí un archivo <strong>.rtf</strong> / <strong>.txt</strong> de SEMM o presioná <strong>"Cargar ejemplo SEMM"</strong>.</td></tr>';
+        if (semmSubTab === 'routes') document.getElementById('semmFooterInfo').textContent = 'Mostrando 0 rutas';
+        return;
+      }
+
+      let filtered = semmRoutesSummary.filter(r => {
+        if (sf !== 'ALL' && r.estado !== sf) return false;
+        if (q) {
+          if (String(r.ruta).includes(q)) return true;
+          return semmMembers.some(m => m.ruta === r.ruta && (
+            m.nombre.toLowerCase().includes(q) || m.apellido.toLowerCase().includes(q) || String(m.socio).includes(q)
+          ));
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const va = a[semmSort.key], vb = b[semmSort.key];
+        if (typeof va === 'string') return semmSort.dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+        return semmSort.dir === 'asc' ? va - vb : vb - va;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="px-6 py-10 text-center text-slate-400">No se encontraron rutas con los filtros actuales.</td></tr>';
+      } else {
+        tbody.innerHTML = filtered.map(r => {
+          const isP = r.estado === 'PASSIVE';
+          const cls = isP
+            ? 'bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200'
+            : 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200';
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}</td>
+              <td class="px-4 py-3 text-center whitespace-nowrap">
+                <button type="button" data-toggle-route="${r.ruta}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${cls}">
+                  <span class="w-1.5 h-1.5 rounded-full ${isP ? 'bg-amber-600' : 'bg-emerald-600'}"></span>
+                  ${isP ? 'Pasivo' : 'Activo'}
+                </button>
+              </td>
+              <td class="px-4 py-3 text-right font-semibold text-slate-700">${r.count}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">${formatNum(r.cuota)}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">${formatNum(r.odontologia)}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">${formatNum(r.asViaje)}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">${formatNum(r.varios)}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">${formatNum(r.areaProtegida)}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs font-bold text-slate-900">${formatMoney(r.total)}</td>
+              <td class="px-4 py-3 text-center">
+                <button type="button" data-view-route="${r.ruta}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer">Ver socios</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+      if (semmSubTab === 'routes') {
+        document.getElementById('semmFooterInfo').textContent = `Mostrando ${filtered.length} de ${semmRoutesSummary.length} rutas distintas`;
+      }
+    }
+
+    function renderSemmMembersTable() {
+      const tbody = document.getElementById('semmMembersTableBody');
+      const q = document.getElementById('semmSearchInput').value.trim().toLowerCase();
+      const sf = document.getElementById('semmStatusFilter').value;
+
+      if (semmMembers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" class="px-6 py-12 text-center text-slate-400">No hay socios cargados todavía.</td></tr>';
+        if (semmSubTab === 'members') document.getElementById('semmFooterInfo').textContent = 'Mostrando 0 socios';
+        return;
+      }
+
+      const filtered = semmMembers.filter(m => {
+        const est = isPassiveRoute(m.ruta) ? 'PASSIVE' : 'ACTIVE';
+        if (sf !== 'ALL' && est !== sf) return false;
+        if (q) {
+          return String(m.ruta).includes(q) || String(m.socio).includes(q) ||
+            m.nombre.toLowerCase().includes(q) || m.apellido.toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" class="px-6 py-10 text-center text-slate-400">No se encontraron socios con los filtros actuales.</td></tr>';
+      } else {
+        tbody.innerHTML = filtered.map(m => {
+          const isP = isPassiveRoute(m.ruta);
+          const cls = isP
+            ? 'bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200'
+            : 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200';
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="px-4 py-2.5 font-semibold text-slate-800 whitespace-nowrap">${m.ruta}</td>
+              <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                <button type="button" data-toggle-route="${m.ruta}" class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border transition cursor-pointer ${cls}">
+                  ${isP ? 'Pasivo' : 'Activo'}
+                </button>
+              </td>
+              <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${m.socio}</td>
+              <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.nombre)}</td>
+              <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.apellido)}</td>
+              <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.cuota)}</td>
+              <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.odontologia)}</td>
+              <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.asViaje)}</td>
+              <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.varios)}</td>
+              <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.areaProtegida)}</td>
+              <td class="px-4 py-2.5 text-right font-mono text-xs font-bold text-slate-900">${formatMoney(m.total)}</td>
+              <td class="px-4 py-2.5 text-center text-xs text-slate-500 whitespace-nowrap">${escapeHtml(m.inicio)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+      if (semmSubTab === 'members') {
+        document.getElementById('semmFooterInfo').textContent = `Mostrando ${filtered.length} de ${semmMembers.length} socios`;
+      }
+    }
+
+    // Eventos SEMM
+    document.getElementById('semmRoutesTableBody').addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-toggle-route]');
+      if (toggle) return toggleRouteStatus(toggle.dataset.toggleRoute);
+      const view = e.target.closest('[data-view-route]');
+      if (view) openRouteModal(Number(view.dataset.viewRoute));
+    });
+
+    document.getElementById('semmMembersTableBody').addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-toggle-route]');
+      if (toggle) toggleRouteStatus(toggle.dataset.toggleRoute);
+    });
+
+    document.querySelectorAll('th.semm-sortable').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.semmSort;
+        semmSort = semmSort.key === key
+          ? { key, dir: semmSort.dir === 'asc' ? 'desc' : 'asc' }
+          : { key, dir: 'asc' };
+        renderSemmRoutesTable();
+      });
+    });
+
+    document.getElementById('semmTabRoutes').addEventListener('click', () => {
+      semmSubTab = 'routes';
+      document.getElementById('semmTabRoutes').className = 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+      document.getElementById('semmTabMembers').className = 'px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      document.getElementById('semmViewRoutes').classList.remove('hidden');
+      document.getElementById('semmViewMembers').classList.add('hidden');
+      renderSemmRoutesTable();
+    });
+
+    document.getElementById('semmTabMembers').addEventListener('click', () => {
+      semmSubTab = 'members';
+      document.getElementById('semmTabMembers').className = 'px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+      document.getElementById('semmTabRoutes').className = 'px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      document.getElementById('semmViewMembers').classList.remove('hidden');
+      document.getElementById('semmViewRoutes').classList.add('hidden');
+      renderSemmMembersTable();
+    });
+
+    document.getElementById('semmStatusFilter').addEventListener('change', () => {
+      renderSemmRoutesTable();
+      renderSemmMembersTable();
+    });
+    document.getElementById('semmSearchInput').addEventListener('input', () => {
+      renderSemmRoutesTable();
+      renderSemmMembersTable();
+    });
+
+    function openRouteModal(ruta) {
+      const list = semmMembers.filter(m => m.ruta === ruta);
+      const summary = semmRoutesSummary.find(r => r.ruta === ruta);
+      document.getElementById('modalTitle').textContent = `Socios de la Ruta ${ruta} (${isPassiveRoute(ruta) ? 'Pasivo' : 'Activo'})`;
+      document.getElementById('modalSubtitle').textContent = `${list.length} persona(s) · Total de la ruta: ${formatMoney(summary ? summary.total : 0)}`;
+      document.getElementById('modalTableBody').innerHTML = list.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${m.socio}</td>
+          <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.nombre)}</td>
+          <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.apellido)}</td>
+          <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.cuota)}</td>
+          <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.odontologia)}</td>
+          <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.asViaje)}</td>
+          <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.varios)}</td>
+          <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.areaProtegida)}</td>
+          <td class="px-4 py-2.5 text-right font-mono text-xs font-bold text-slate-900">${formatMoney(m.total)}</td>
+          <td class="px-4 py-2.5 text-center text-xs text-slate-500">${escapeHtml(m.inicio)}</td>
+        </tr>
+      `).join('');
+      document.getElementById('routeModal').classList.remove('hidden');
+    }
+
+    document.getElementById('btnCloseModal').addEventListener('click', () => document.getElementById('routeModal').classList.add('hidden'));
+    document.getElementById('routeModal').addEventListener('click', (e) => {
+      if (e.target.id === 'routeModal') e.target.classList.add('hidden');
+    });
+
+    function handleSemmFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const res = parseSemmContent(e.target.result);
+        if (res.members.length === 0) {
+          showToast('No se encontraron registros válidos de SEMM en el archivo.', 'error');
+          return;
+        }
+        semmMembers = res.members;
+        const badge = document.getElementById('semmFileBadge');
+        badge.textContent = file.name;
+        badge.classList.remove('hidden');
+        const parts = [`<strong>${semmMembers.length}</strong> socios leídos`];
+        if (res.meta.convenio) parts.push(`Convenio: <strong>${escapeHtml(res.meta.convenio)}</strong>`);
+        if (res.meta.emision) parts.push(`Emisión: <strong>${escapeHtml(res.meta.emision)}</strong>`);
+        document.getElementById('semmReportMeta').innerHTML = parts.join(' · ');
+        recalculateSemm();
+        showToast(`SEMM: se cargaron ${semmMembers.length} socios correctamente.`, 'success');
+      };
+      reader.readAsText(file, 'windows-1252');
+    }
+
+    document.getElementById('semmFileInput').addEventListener('change', (e) => {
+      if (e.target.files?.[0]) handleSemmFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    const semmDropZone = document.getElementById('semmDropZone');
+    ['dragenter', 'dragover'].forEach(ev => semmDropZone.addEventListener(ev, (e) => { e.preventDefault(); semmDropZone.classList.add('drag-over'); }));
+    ['dragleave', 'drop'].forEach(ev => semmDropZone.addEventListener(ev, (e) => { e.preventDefault(); semmDropZone.classList.remove('drag-over'); }));
+    semmDropZone.addEventListener('drop', (e) => { if (e.dataTransfer.files?.[0]) handleSemmFile(e.dataTransfer.files[0]); });
+
+    document.getElementById('btnSemmClear').addEventListener('click', () => {
+      semmMembers = [];
+      document.getElementById('semmFileBadge').classList.add('hidden');
+      document.getElementById('semmReportMeta').innerHTML = 'Esperando archivo de SEMM con formato <strong>"Detalle Socios por Convenio"</strong>.';
+      recalculateSemm();
+      showToast('Datos de SEMM limpiados.', 'info');
+    });
+
+    document.getElementById('btnSemmExportCsv').addEventListener('click', () => {
+      if (semmRoutesSummary.length === 0) return;
+      const header = ['Ruta', 'Estado', 'Personas', 'Cuota', 'Odontologia', 'As. Viaje', 'Varios', 'Area Protegida', 'Total Ruta'];
+      const rows = [...semmRoutesSummary].sort((a, b) => a.ruta - b.ruta).map(r => [
+        r.ruta, r.estado === 'PASSIVE' ? 'Pasivo' : 'Activo', r.count,
+        r.cuota.toFixed(2).replace('.', ','), r.odontologia.toFixed(2).replace('.', ','),
+        r.asViaje.toFixed(2).replace('.', ','), r.varios.toFixed(2).replace('.', ','),
+        r.areaProtegida.toFixed(2).replace('.', ','), r.total.toFixed(2).replace('.', ',')
+      ]);
+      downloadCsv('resumen_rutas_semm.csv', [header, ...rows]);
+    });
+
+    const SEMM_SAMPLE = `
+Emision
+Marzo/2021
+Convenio
+AFACM
+342.00
+0.00
+0.00
+0.00
+0.00
+3431417
+DANIEL
+DURA
+342.00
+277
+25/09/20
+684.00
+861.00
+0.00
+0.00
+0.00
+16524
+JULIO
+BRAVO
+1,545.00
+405
+01/06/85
+684.00
+0.00
+0.00
+0.00
+0.00
+62273
+AMBROSIO
+PARDO-IRIONDO
+684.00
+476
+24/04/89
+684.00
+0.00
+99.00
+0.00
+0.00
+62180
+ESTHER
+ZALDUONDO
+783.00
+488
+05/08/88
+684.00
+0.00
+0.00
+130.00
+0.00
+62046
+CLAUDIA
+BOGA
+814.00
+492
+19/10/87
+684.00
+0.00
+0.00
+0.00
+0.00
+16075
+SIR
+CORBO
+684.00
+494
+01/06/85
+684.00
+0.00
+0.00
+3449.00
+0.00
+118338
+CATALINA
+PUPPO
+4,133.00
+35871
+13/10/89
+`;
+
+    document.getElementById('btnSemmLoadSample').addEventListener('click', () => {
+      const res = parseSemmContent(SEMM_SAMPLE);
+      semmMembers = res.members;
+      const badge = document.getElementById('semmFileBadge');
+      badge.textContent = 'ejemplo_semm.txt';
+      badge.classList.remove('hidden');
+      document.getElementById('semmReportMeta').innerHTML = `<strong>${semmMembers.length}</strong> socios de prueba · Convenio: <strong>AFACM</strong>`;
+      recalculateSemm();
+      showToast('Ejemplo SEMM cargado.', 'info');
+    });
+
+    // =========================================================================
+    // LÓGICA PESTAÑA 2: MARTINELLI
+    // =========================================================================
+    function parseMartinelliContent(rawText) {
+      const lines = rawText.split(/\r?\n/);
+      const map = new Map();
+      let recordCount = 0;
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        const match = line.match(/^(\d+)[\s;\t]+(-?\d+(?:[.,]\d+)?)$/);
+        if (!match) continue;
+        const ruta = parseInt(match[1], 10);
+        const importe = parseFlexibleAmount(match[2]);
+        recordCount++;
+        if (!map.has(ruta)) {
+          map.set(ruta, { ruta, registros: 0, importe: 0 });
+        }
+        const entry = map.get(ruta);
+        entry.registros += 1;
+        entry.importe += importe;
+      }
+
+      return { routes: Array.from(map.values()), recordCount };
+    }
+
+    function recalculateMartinelli() {
+      let aR = 0, pR = 0, aA = 0, pA = 0;
+      for (const r of martRoutes) {
+        if (isPassiveRoute(r.ruta)) { pR++; pA += r.importe; }
+        else { aR++; aA += r.importe; }
+      }
+      const tR = aR + pR;
+      const tA = aA + pA;
+      const avg = tR > 0 ? tA / tR : 0;
+      const pctA = tA > 0 ? (aA / tA) * 100 : 0;
+      const pctP = tA > 0 ? (pA / tA) * 100 : 0;
+
+      document.getElementById('martKpiTotalRoutes').textContent = tR.toLocaleString('es-UY');
+      document.getElementById('martKpiActiveRoutes').textContent = aR.toLocaleString('es-UY');
+      document.getElementById('martKpiPassiveRoutes').textContent = pR.toLocaleString('es-UY');
+      document.getElementById('martKpiTotalAmount').textContent = formatMoney(tA);
+      document.getElementById('martKpiActiveAmount').textContent = formatMoney(aA);
+      document.getElementById('martKpiPassiveAmount').textContent = formatMoney(pA);
+      document.getElementById('martKpiActivePct').textContent = pctA.toFixed(1) + '%';
+      document.getElementById('martKpiPassivePct').textContent = pctP.toFixed(1) + '%';
+      document.getElementById('martKpiAvgRoute').textContent = formatMoney(avg);
+      document.getElementById('martKpiTotalRecords').textContent = martTotalRecords.toLocaleString('es-UY');
+
+      document.getElementById('martBarLabelActive').textContent = pctA.toFixed(1) + '%';
+      document.getElementById('martBarLabelPassive').textContent = pctP.toFixed(1) + '%';
+      document.getElementById('martBarActive').style.width = pctA + '%';
+      document.getElementById('martBarPassive').style.width = pctP + '%';
+
+      const badge = document.getElementById('badgeCountMartinelli');
+      if (tR > 0) {
+        badge.textContent = tR;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      document.getElementById('btnMartExportCsv').disabled = tR === 0;
+      document.getElementById('btnMartClear').disabled = tR === 0;
+
+      renderMartinelliTable();
+    }
+
+    function renderMartinelliTable() {
+      const tbody = document.getElementById('martTableBody');
+      const tfoot = document.getElementById('martTableFoot');
+      const q = document.getElementById('martSearchInput').value.trim();
+      const sf = document.getElementById('martStatusFilter').value;
+
+      if (martRoutes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400">Subí un archivo <strong>.txt</strong> de Martinelli o presioná <strong>"Cargar ejemplo Martinelli"</strong>.</td></tr>';
+        tfoot.classList.add('hidden');
+        document.getElementById('martFooterInfo').textContent = 'Mostrando 0 rutas';
+        return;
+      }
+
+      const grandTotal = martRoutes.reduce((sum, r) => sum + r.importe, 0);
+
+      let filtered = martRoutes.filter(r => {
+        const isP = isPassiveRoute(r.ruta);
+        if (sf === 'ACTIVE' && isP) return false;
+        if (sf === 'PASSIVE' && !isP) return false;
+        if (q && !String(r.ruta).includes(q)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const va = a[martSort.key], vb = b[martSort.key];
+        return martSort.dir === 'asc' ? va - vb : vb - va;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-10 text-center text-slate-400">No se encontraron rutas con los filtros actuales.</td></tr>';
+        tfoot.classList.add('hidden');
+      } else {
+        let sumRecs = 0, sumAmt = 0;
+        tbody.innerHTML = filtered.map(r => {
+          const isP = isPassiveRoute(r.ruta);
+          const pct = grandTotal > 0 ? (r.importe / grandTotal) * 100 : 0;
+          sumRecs += r.registros;
+          sumAmt += r.importe;
+          const cls = isP
+            ? 'bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200'
+            : 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200';
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}</td>
+              <td class="px-4 py-3 text-center whitespace-nowrap">
+                <button type="button" data-toggle-route="${r.ruta}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${cls}">
+                  <span class="w-1.5 h-1.5 rounded-full ${isP ? 'bg-amber-600' : 'bg-emerald-600'}"></span>
+                  ${isP ? 'Pasivo' : 'Activo'}
+                </button>
+              </td>
+              <td class="px-4 py-3 text-right text-slate-600">${r.registros}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs font-bold text-slate-900">${formatMoney(r.importe)}</td>
+              <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">${pct.toFixed(2).replace('.', ',')}%</td>
+            </tr>
+          `;
+        }).join('');
+
+        const footPct = grandTotal > 0 ? (sumAmt / grandTotal) * 100 : 0;
+        document.getElementById('martFootRoutes').textContent = filtered.length;
+        document.getElementById('martFootRecords').textContent = sumRecs;
+        document.getElementById('martFootAmount').textContent = formatMoney(sumAmt);
+        document.getElementById('martFootPct').textContent = footPct.toFixed(2).replace('.', ',') + '%';
+        tfoot.classList.remove('hidden');
+      }
+
+      document.getElementById('martFooterInfo').textContent = `Mostrando ${filtered.length} de ${martRoutes.length} rutas distintas`;
+    }
+
+    // Eventos Martinelli
+    document.getElementById('martTableBody').addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-toggle-route]');
+      if (toggle) toggleRouteStatus(toggle.dataset.toggleRoute);
+    });
+
+    document.querySelectorAll('th.mart-sortable').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.martSort;
+        martSort = martSort.key === key
+          ? { key, dir: martSort.dir === 'asc' ? 'desc' : 'asc' }
+          : { key, dir: 'asc' };
+        renderMartinelliTable();
+      });
+    });
+
+    document.getElementById('martStatusFilter').addEventListener('change', renderMartinelliTable);
+    document.getElementById('martSearchInput').addEventListener('input', renderMartinelliTable);
+
+    function handleMartFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const res = parseMartinelliContent(e.target.result);
+        if (res.routes.length === 0) {
+          showToast('No se encontraron líneas válidas (RUTA IMPORTE) en el archivo.', 'error');
+          return;
+        }
+        martRoutes = res.routes;
+        martTotalRecords = res.recordCount;
+        const badge = document.getElementById('martFileBadge');
+        badge.textContent = file.name;
+        badge.classList.remove('hidden');
+        document.getElementById('martReportMeta').innerHTML = `<strong>${martRoutes.length}</strong> rutas distintas · <strong>${martTotalRecords}</strong> registro(s) leído(s).`;
+        recalculateMartinelli();
+        showToast(`Martinelli: se cargaron ${martRoutes.length} rutas correctamente.`, 'success');
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    document.getElementById('martFileInput').addEventListener('change', (e) => {
+      if (e.target.files?.[0]) handleMartFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    const martDropZone = document.getElementById('martDropZone');
+    ['dragenter', 'dragover'].forEach(ev => martDropZone.addEventListener(ev, (e) => { e.preventDefault(); martDropZone.classList.add('drag-over'); }));
+    ['dragleave', 'drop'].forEach(ev => martDropZone.addEventListener(ev, (e) => { e.preventDefault(); martDropZone.classList.remove('drag-over'); }));
+    martDropZone.addEventListener('drop', (e) => { if (e.dataTransfer.files?.[0]) handleMartFile(e.dataTransfer.files[0]); });
+
+    document.getElementById('btnMartClear').addEventListener('click', () => {
+      martRoutes = [];
+      martTotalRecords = 0;
+      document.getElementById('martFileBadge').classList.add('hidden');
+      document.getElementById('martReportMeta').innerHTML = 'Esperando archivo de Martinelli (2 columnas: RUTA e IMPORTE).';
+      recalculateMartinelli();
+      showToast('Datos de Martinelli limpiados.', 'info');
+    });
+
+    document.getElementById('btnMartExportCsv').addEventListener('click', () => {
+      if (martRoutes.length === 0) return;
+      const grandTotal = martRoutes.reduce((s, r) => s + r.importe, 0);
+      const header = ['Ruta', 'Estado', 'Registros', 'Importe', 'Porcentaje'];
+      const rows = [...martRoutes].sort((a, b) => a.ruta - b.ruta).map(r => {
+        const pct = grandTotal > 0 ? (r.importe / grandTotal) * 100 : 0;
+        return [
+          r.ruta,
+          isPassiveRoute(r.ruta) ? 'Pasivo' : 'Activo',
+          r.registros,
+          r.importe.toFixed(2).replace('.', ','),
+          pct.toFixed(2).replace('.', ',') + '%'
+        ];
+      });
+      downloadCsv('resumen_rutas_martinelli.csv', [header, ...rows]);
+    });
+
+    const MARTINELLI_SAMPLE = `
+    179    227.60
+    196    455.20
+    277    227.60
+    405    455.20
+    488   1365.60
+    492    227.60
+    545    682.80
+    572    682.80
+    576   1164.40
+    857    682.80
+   4005    227.60
+   4015   1820.80
+   4019   1418.40
+   4083    455.20
+   4095    682.80
+  27666    227.60
+  35871    227.60
+  35875   1265.00
+  54180    682.80
+`;
+
+    document.getElementById('btnMartLoadSample').addEventListener('click', () => {
+      const res = parseMartinelliContent(MARTINELLI_SAMPLE);
+      martRoutes = res.routes;
+      martTotalRecords = res.recordCount;
+      const badge = document.getElementById('martFileBadge');
+      badge.textContent = 'AFACM_0621_ejemplo.txt';
+      badge.classList.remove('hidden');
+      document.getElementById('martReportMeta').innerHTML = `<strong>${martRoutes.length}</strong> rutas de muestra · <strong>${martTotalRecords}</strong> registro(s).`;
+      recalculateMartinelli();
+      showToast('Ejemplo Martinelli cargado.', 'info');
+    });
+
+    // =========================================================================
+    // DESCARGA CSV (UTF-8 con BOM para Excel en español)
+    // =========================================================================
+    function downloadCsv(filename, rows) {
+      const csvContent = '\uFEFF' + rows.map(r => r.join(';')).join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Archivo ${filename} exportado correctamente.`, 'success');
+    }
+
+    // Inicialización
+    updateTokenIndicator();
+    renderPassiveChips();
+    updateCloudSyncUI();
+    syncFromCloud({ silent: true });
+  </script>
+</body>
+</html>
