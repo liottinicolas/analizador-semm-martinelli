@@ -1,3 +1,10 @@
 .DS_Store
 Thumbs.db
 *.log
+
+# Planillas y reportes con datos personales: el repositorio es público
+*.xls
+*.xlsx
+*.rtf
+.~lock.*
+~$*
