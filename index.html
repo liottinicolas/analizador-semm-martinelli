@@ -1629,7 +1629,7 @@
             : 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200';
           return `
             <tr class="hover:bg-slate-50 transition">
-              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}${titularLine(r.ruta)}</td>
+              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}${titularLine(r.ruta, r.count)}</td>
               <td class="px-4 py-3 text-center whitespace-nowrap">
                 <button type="button" data-toggle-route="${r.ruta}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${cls}">
                   <span class="w-1.5 h-1.5 rounded-full ${isP ? 'bg-amber-600' : 'bg-emerald-600'}"></span>
@@ -1693,7 +1693,7 @@
                 </button>
               </td>
               <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${m.socio}</td>
-              <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${m.sinNombre ? `<span class="text-slate-400">${m.personas} persona(s), sin nombre en el archivo</span>` : escapeHtml(m.nombre)}</td>
+              <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${m.sinNombre ? titularLine(m.ruta, m.personas) : escapeHtml(m.nombre)}</td>
               <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.apellido)}${crossTag(m)}</td>
               <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.cuota)}</td>
               <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.odontologia)}</td>
@@ -1766,10 +1766,24 @@
       const summary = semmRoutesSummary.find(r => r.ruta === ruta);
       document.getElementById('modalTitle').textContent = `Socios de la Ruta ${ruta} (${isPassiveRoute(ruta) ? 'Pasivo' : 'Activo'})`;
       document.getElementById('modalSubtitle').textContent = `${summary ? summary.count : 0} persona(s) · Total de la ruta: ${formatMoney(summary ? summary.total : 0)}`;
+      const titular = padronIndex.byRuta.get(ruta);
+      if (list.length && list[0].sinNombre) {
+        // El TXT solo trae la cantidad: el titular sale del padrón y el resto son familiares sin nombre
+        const filas = Array.from({ length: summary.count }, (_, i) => i === 0
+          ? `<strong>Titular:</strong> ${titular ? escapeHtml(personaLabel(titular)) + cedulaLine(titular) : 'sin dato en el padrón'}`
+          : `<strong>Familiar ${i}</strong> <span class="text-slate-400">(sin nombre en el archivo)</span>`);
+        document.getElementById('modalTableBody').innerHTML = filas
+          .map(f => `<tr class="hover:bg-slate-50"><td colspan="10" class="px-4 py-2.5 text-slate-800">${f}</td></tr>`).join('');
+        document.getElementById('routeModal').classList.remove('hidden');
+        return;
+      }
+      const esTitular = m => !!titular && isTitular(titular, nameTokens(m.nombre), nameTokens(m.apellido));
+      const rol = m => titular ? `<div class="text-xs text-slate-500">${esTitular(m) ? 'Titular' : 'Familiar'}</div>` : '';
+      list.sort((a, b) => esTitular(b) - esTitular(a));
       document.getElementById('modalTableBody').innerHTML = list.map(m => `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${m.socio}</td>
-          <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${m.sinNombre ? `<span class="text-slate-400">${m.personas} persona(s), sin nombre en el archivo</span>` : escapeHtml(m.nombre)}</td>
+          <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.nombre)}${rol(m)}</td>
           <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.apellido)}${crossTag(m)}</td>
           <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.cuota)}</td>
           <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.odontologia)}</td>
@@ -2062,11 +2076,19 @@ PUPPO
     }
 
     // Titular de una ruta, para mostrar debajo del número y para buscar por nombre
-    function titularLine(ruta) {
+    function titularLine(ruta, personas = null, estimado = false) {
       const p = padronIndex.byRuta.get(ruta);
-      if (!p) return '';
+      const fam = familiaresLine(personas, estimado);
+      if (!p) return fam;
       const aviso = personaEstado(p) === 'NOT_ACTIVE' ? ' ' + estadoBadge('NOT_ACTIVE') : '';
-      return `<div class="text-xs font-normal text-slate-500">${escapeHtml(personaLabel(p))}${aviso}</div>${cedulaLine(p)}`;
+      return `<div class="text-xs font-normal text-slate-500">Titular: ${escapeHtml(personaLabel(p))}${aviso}</div>${cedulaLine(p)}${fam}`;
+    }
+
+    // Todos los de la ruta menos el titular
+    function familiaresLine(personas, estimado) {
+      if (!personas || personas < 2) return '';
+      const n = personas - 1;
+      return `<div class="text-xs font-semibold text-indigo-700">+ ${n} familiar${n === 1 ? '' : 'es'}${estimado ? ' (estimado)' : ''}</div>`;
     }
 
     function titularIncludes(ruta, q) {
@@ -2417,6 +2439,19 @@ PUPPO
       renderMartinelliTable();
     }
 
+    // El archivo de Martinelli no dice cuántas personas hay por ruta. La cuota por persona se
+    // deduce como el importe más repetido, si además es el menor. En centésimos; null si no es claro.
+    function martCuotaPorPersona() {
+      const veces = new Map();
+      for (const r of martRoutes) {
+        const c = Math.round(r.importe * 100);
+        if (c > 0) veces.set(c, (veces.get(c) || 0) + 1);
+      }
+      if (veces.size === 0) return null;
+      const [cuota, n] = [...veces].sort((a, b) => b[1] - a[1])[0];
+      return n >= 3 && cuota === Math.min(...veces.keys()) ? cuota : null;
+    }
+
     function renderMartinelliTable() {
       const tbody = document.getElementById('martTableBody');
       const tfoot = document.getElementById('martTableFoot');
@@ -2431,6 +2466,7 @@ PUPPO
       }
 
       const grandTotal = martRoutes.reduce((sum, r) => sum + r.importe, 0);
+      const cuotaMart = martCuotaPorPersona();
 
       let filtered = martRoutes.filter(r => {
         const isP = isPassiveRoute(r.ruta);
@@ -2460,7 +2496,7 @@ PUPPO
             : 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200';
           return `
             <tr class="hover:bg-slate-50 transition">
-              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}${titularLine(r.ruta)}</td>
+              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}${titularLine(r.ruta, cuotaMart ? Math.floor(Math.round(r.importe * 100) / cuotaMart) : null, true)}</td>
               <td class="px-4 py-3 text-center whitespace-nowrap">
                 <button type="button" data-toggle-route="${r.ruta}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${cls}">
                   <span class="w-1.5 h-1.5 rounded-full ${isP ? 'bg-amber-600' : 'bg-emerald-600'}"></span>

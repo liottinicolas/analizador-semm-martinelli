@@ -58,7 +58,7 @@ Esta aplicación **no utiliza un servidor propio ni una base de datos externa**.
 - Al subir el reporte SEMM se compara cada socio con el titular de su ruta. Si no es el titular y figura en el padrón con **otra ruta propia**, se informa con ambas rutas y sus estados, y se marca en las tablas de socios. Se puede exportar a CSV.
 - La comparación es por nombre y apellido (el reporte SEMM no trae cédula), por eso los casos que coinciden solo en nombre y un apellido dicen **verificar**.
 - Es un aviso: **no cambia los totales**. También lista las rutas que se cuentan como activas pero cuyo titular no figura en activos.
-- Martinelli y el TXT de SEMM no traen nombres, así que ahí no se puede avisar por persona. Sí se muestra el titular de cada ruta y se puede buscar por su nombre o cédula.
+- Martinelli y el TXT de SEMM no traen nombres, así que ahí no se puede avisar por persona. Sí se muestra el titular de cada ruta y se puede buscar por su nombre o cédula. Debajo figura cuántos **familiares** hay (personas de la ruta menos el titular). En SEMM sale de la cantidad del archivo; en Martinelli es **estimado**: importe dividido la cuota por persona, que se toma como el importe más repetido si además es el menor.
 
 ### Pestaña Martinelli — *2 Columnas (RUTA / IMPORTE)*
 - **Archivos soportados:** `.txt` y `.csv` (UTF-8) con líneas de formato `RUTA IMPORTE` (separadas por espacios, tabulación o `;`, aceptando `.` o `,` como separador decimal).
