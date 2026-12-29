@@ -149,7 +149,7 @@
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
           <div>
             <h2 class="text-base font-bold text-slate-900">Reporte SEMM — Detalle Socios por Convenio</h2>
-            <p class="text-xs text-slate-500">Soporta archivos <strong>.rtf</strong> y <strong>.txt</strong> (codificación Windows-1252 / RTF con decodificación de Ñ y tildes).</p>
+            <p class="text-xs text-slate-500">Soporta archivos <strong>.rtf</strong> y <strong>.txt</strong> (el detalle con nombres, o el TXT de 17 dígitos por ruta).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span id="semmFileBadge" class="hidden text-xs font-semibold px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 truncate max-w-[220px]"></span>
@@ -188,16 +188,16 @@
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <h2 class="text-base font-bold text-slate-900">Padrón de socios y activos</h2>
-            <p class="text-xs text-slate-500">Se usan para avisar cuando una persona figura en la ruta de otra. Quedan guardados solo en este navegador (incluye nombres y cédulas); no se suben a GitHub.</p>
+            <p class="text-xs text-slate-500">Se cargan solos al abrir la página y se usan para avisar cuando una persona figura en la ruta de otra. Si subís un Excel más nuevo, se usa solo en este navegador.</p>
             <p id="padronStatus" class="mt-2 text-xs text-slate-600"></p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <label class="inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition shadow-sm cursor-pointer">
-              Cargar Excel (padrón / activos)
+              Usar otro Excel (padrón / activos)
               <input id="padronFileInput" type="file" accept=".xls,.xlsx" multiple class="hidden" />
             </label>
             <button id="btnPadronClear" type="button" disabled class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-rose-600 text-sm font-medium hover:bg-rose-50 hover:border-rose-200 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
-              Borrar de este navegador
+              Volver a los datos de la web
             </button>
           </div>
         </div>
@@ -541,7 +541,7 @@
               <option value="PASSIVE">Solo Pasivos</option>
             </select>
             <div class="relative">
-              <input id="martSearchInput" type="text" placeholder="Buscar número de ruta..." class="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              <input id="martSearchInput" type="text" placeholder="Buscar ruta o titular..." class="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -742,7 +742,8 @@
     let semmSort = { key: 'ruta', dir: 'asc' };
 
     // Padrón de socios / activos y personas detectadas en otra ruta
-    let padronData = loadPadronData(); // { padron: [...], activos: { periodo, cedulas } | null }
+    let padronLocal = false; // true si se usa un Excel cargado en este navegador en vez de padron.json
+    let padronData = loadPadronData(); // { padron: [...], activos: { periodo, cedulas } | null, periodo }
     let padronIndex = buildPadronIndex();
     let crossRoutes = []; // [{ member, titular, matches: [{ persona, estado, exacta }] }]
 
@@ -1451,7 +1452,26 @@
       return text;
     }
 
+    // TXT de SEMM sin nombres: 17 dígitos por línea = ruta (8) + personas (2) + importe en centésimos (7)
+    function parseSemmFixedWidth(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0 || !lines.every(l => /^\d{17}$/.test(l))) return null;
+      return lines.map(l => ({
+        cuota: 0, odontologia: 0, asViaje: 0, varios: 0, areaProtegida: 0,
+        socio: '—', nombre: '', apellido: '', inicio: '', sinNombre: true,
+        ruta: parseInt(l.slice(0, 8), 10),
+        personas: parseInt(l.slice(8, 10), 10),
+        total: parseInt(l.slice(10), 10) / 100
+      }));
+    }
+
+    function semmPeopleCount() {
+      return semmMembers.reduce((sum, m) => sum + (m.personas ?? 1), 0);
+    }
+
     function parseSemmContent(rawText) {
+      const fixed = parseSemmFixedWidth(rawText);
+      if (fixed) return { members: fixed, meta: {} };
       const plain = rawText.trimStart().startsWith('{\\rtf') ? rtfToPlainText(rawText) : rawText;
       const lines = plain.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
 
@@ -1512,7 +1532,7 @@
           });
         }
         const entry = map.get(m.ruta);
-        entry.count++;
+        entry.count += m.personas ?? 1;
         entry.cuota += m.cuota;
         entry.odontologia += m.odontologia;
         entry.asViaje += m.asViaje;
@@ -1585,7 +1605,7 @@
       let filtered = semmRoutesSummary.filter(r => {
         if (sf !== 'ALL' && r.estado !== sf) return false;
         if (q) {
-          if (String(r.ruta).includes(q)) return true;
+          if (String(r.ruta).includes(q) || titularIncludes(r.ruta, q)) return true;
           return semmMembers.some(m => m.ruta === r.ruta && (
             m.nombre.toLowerCase().includes(q) || m.apellido.toLowerCase().includes(q) || String(m.socio).includes(q)
           ));
@@ -1609,7 +1629,7 @@
             : 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200';
           return `
             <tr class="hover:bg-slate-50 transition">
-              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}</td>
+              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}${titularLine(r.ruta)}</td>
               <td class="px-4 py-3 text-center whitespace-nowrap">
                 <button type="button" data-toggle-route="${r.ruta}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${cls}">
                   <span class="w-1.5 h-1.5 rounded-full ${isP ? 'bg-amber-600' : 'bg-emerald-600'}"></span>
@@ -1650,7 +1670,7 @@
         const est = isPassiveRoute(m.ruta) ? 'PASSIVE' : 'ACTIVE';
         if (sf !== 'ALL' && est !== sf) return false;
         if (q) {
-          return String(m.ruta).includes(q) || String(m.socio).includes(q) ||
+          return String(m.ruta).includes(q) || titularIncludes(m.ruta, q) || String(m.socio).includes(q) ||
             m.nombre.toLowerCase().includes(q) || m.apellido.toLowerCase().includes(q);
         }
         return true;
@@ -1673,7 +1693,7 @@
                 </button>
               </td>
               <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${m.socio}</td>
-              <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.nombre)}</td>
+              <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${m.sinNombre ? `<span class="text-slate-400">${m.personas} persona(s), sin nombre en el archivo</span>` : escapeHtml(m.nombre)}</td>
               <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.apellido)}${crossTag(m)}</td>
               <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.cuota)}</td>
               <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.odontologia)}</td>
@@ -1687,7 +1707,7 @@
         }).join('');
       }
       if (semmSubTab === 'members') {
-        document.getElementById('semmFooterInfo').textContent = `Mostrando ${filtered.length} de ${semmMembers.length} socios`;
+        document.getElementById('semmFooterInfo').textContent = `Mostrando ${filtered.length} de ${semmMembers.length} ${semmMembers[0].sinNombre ? 'renglones' : 'socios'}`;
       }
     }
 
@@ -1745,11 +1765,11 @@
       const list = semmMembers.filter(m => m.ruta === ruta);
       const summary = semmRoutesSummary.find(r => r.ruta === ruta);
       document.getElementById('modalTitle').textContent = `Socios de la Ruta ${ruta} (${isPassiveRoute(ruta) ? 'Pasivo' : 'Activo'})`;
-      document.getElementById('modalSubtitle').textContent = `${list.length} persona(s) · Total de la ruta: ${formatMoney(summary ? summary.total : 0)}`;
+      document.getElementById('modalSubtitle').textContent = `${summary ? summary.count : 0} persona(s) · Total de la ruta: ${formatMoney(summary ? summary.total : 0)}`;
       document.getElementById('modalTableBody').innerHTML = list.map(m => `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${m.socio}</td>
-          <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.nombre)}</td>
+          <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${m.sinNombre ? `<span class="text-slate-400">${m.personas} persona(s), sin nombre en el archivo</span>` : escapeHtml(m.nombre)}</td>
           <td class="px-4 py-2.5 text-slate-800 whitespace-nowrap">${escapeHtml(m.apellido)}${crossTag(m)}</td>
           <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.cuota)}</td>
           <td class="px-4 py-2.5 text-right font-mono text-xs text-slate-600">${formatNum(m.odontologia)}</td>
@@ -1781,15 +1801,17 @@
         const badge = document.getElementById('semmFileBadge');
         badge.textContent = file.name;
         badge.classList.remove('hidden');
-        const parts = [`<strong>${semmMembers.length}</strong> socios leídos`];
+        const people = semmPeopleCount();
+        const parts = [`<strong>${people}</strong> socios leídos`];
+        if (semmMembers[0].sinNombre) parts.push('Formato TXT por ruta, sin nombres ni detalle de conceptos');
         if (res.meta.convenio) parts.push(`Convenio: <strong>${escapeHtml(res.meta.convenio)}</strong>`);
         if (res.meta.emision) parts.push(`Emisión: <strong>${escapeHtml(res.meta.emision)}</strong>`);
         document.getElementById('semmReportMeta').innerHTML = parts.join(' · ');
         recalculateSemm();
         if (crossRoutes.length > 0) {
-          showToast(`SEMM: ${semmMembers.length} socios cargados. Atención: ${crossRoutes.length} figuran en la ruta de otra persona.`, 'warning');
+          showToast(`SEMM: ${people} socios cargados. Atención: ${crossRoutes.length} figuran en la ruta de otra persona.`, 'warning');
         } else {
-          showToast(`SEMM: se cargaron ${semmMembers.length} socios correctamente.`, 'success');
+          showToast(`SEMM: se cargaron ${people} socios correctamente.`, 'success');
         }
       };
       reader.readAsText(file, 'windows-1252');
@@ -1950,11 +1972,32 @@ PUPPO
     function loadPadronData() {
       try {
         const d = JSON.parse(localStorage.getItem(STORAGE_PADRON_KEY));
-        if (d && Array.isArray(d.padron)) return d;
+        if (d && Array.isArray(d.padron) && d.padron.length) { padronLocal = true; return d; }
       } catch (e) {
         console.warn('Error leyendo padrón guardado:', e);
       }
       return { padron: [], activos: null };
+    }
+
+    // Padrón publicado junto con la página (ruta, nombre y si es activo; sin cédulas)
+    async function loadWebPadron() {
+      if (padronLocal) return;
+      try {
+        const res = await fetch('./padron.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        if (padronLocal) return; // se cargó un Excel mientras tanto
+        padronData = {
+          padron: d.personas.map(([ruta, nombres, apellido1, apellido2, activo]) => ({ ruta, cedula: '', nombres, apellido1, apellido2, activo: activo === 1 })),
+          activos: null,
+          periodo: d.activosPeriodo
+        };
+        padronIndex = buildPadronIndex();
+        recalculateSemm();
+        renderMartinelliTable();
+      } catch (e) {
+        console.warn('No se pudo cargar padron.json:', e);
+      }
     }
 
     // Normaliza para comparar: sin tildes, y con las grafías que suelen variar unificadas (Corvo/Corbo).
@@ -1974,7 +2017,7 @@ PUPPO
         tNombres: nameTokens(p.nombres),
         tAp1: nameTokens(p.apellido1),
         tAp2: nameTokens(p.apellido2),
-        activo: activos ? activos.has(p.cedula.slice(0, -1)) || activos.has(p.cedula) : null
+        activo: activos ? p.cedula !== '' && (activos.has(p.cedula.slice(0, -1)) || activos.has(p.cedula)) : (p.activo ?? null)
       }));
       // Activos cuya cédula no está en el padrón: se buscan por nombre ("APELLIDOS, NOMBRES")
       const activosSinPadron = [];
@@ -1984,8 +2027,10 @@ PUPPO
           if (conocidas.has(c)) continue;
           const label = (padronData.activos.nombres || {})[c] || c;
           const [ap, nom = ''] = label.split(',');
-          const hits = personas.filter(p => !p.activo && matchPersona(p, nameTokens(nom), nameTokens(ap)));
-          if (hits.length === 1) hits[0].activo = true;
+          let hits = personas.filter(p => !p.activo).map(p => matchPersona(p, nameTokens(nom), nameTokens(ap))).filter(Boolean);
+          if (hits.some(h => h.exacta)) hits = hits.filter(h => h.exacta);
+          // Si quedan varias pero se llaman igual, cada renglón de activos toma una
+          if (hits.length && hits.every(h => personaLabel(h.persona) === personaLabel(hits[0].persona))) hits[0].persona.activo = true;
           else activosSinPadron.push(label);
         }
       }
@@ -1994,6 +2039,19 @@ PUPPO
 
     function personaLabel(p) {
       return [p.nombres, p.apellido1, p.apellido2].filter(Boolean).join(' ');
+    }
+
+    // Titular de una ruta, para mostrar debajo del número y para buscar por nombre
+    function titularLine(ruta) {
+      const p = padronIndex.byRuta.get(ruta);
+      if (!p) return '';
+      const aviso = personaEstado(p) === 'NOT_ACTIVE' ? ' ' + estadoBadge('NOT_ACTIVE') : '';
+      return `<div class="text-xs font-normal text-slate-500">${escapeHtml(personaLabel(p))}${aviso}</div>`;
+    }
+
+    function titularIncludes(ruta, q) {
+      const p = padronIndex.byRuta.get(ruta);
+      return !!p && personaLabel(p).toLowerCase().includes(q.toLowerCase());
     }
 
     // 'PASSIVE' | 'ACTIVE' | 'NOT_ACTIVE' (ni pasiva ni en el archivo de activos)
@@ -2036,6 +2094,7 @@ PUPPO
       crossRoutes = [];
       if (padronIndex.personas.length === 0) return;
       for (const m of semmMembers) {
+        if (m.sinNombre) continue;
         const nombres = nameTokens(m.nombre), apellidos = nameTokens(m.apellido);
         const titular = padronIndex.byRuta.get(m.ruta) || null;
         if (titular && isTitular(titular, nombres, apellidos)) continue;
@@ -2081,10 +2140,12 @@ PUPPO
     function renderCrossRoutes() {
       const { personas } = padronIndex;
       const act = padronData.activos;
+      const periodo = act ? act.periodo : padronData.periodo;
       const status = document.getElementById('padronStatus');
       const partes = [
         personas.length ? `Padrón: <strong>${personas.length}</strong> personas` : 'Padrón: <strong>sin cargar</strong>',
-        act ? `Activos${act.periodo ? ' ' + escapeHtml(act.periodo) : ''}: <strong>${act.cedulas.length}</strong> personas` : 'Activos: <strong>sin cargar</strong>'
+        !personas.length || personas.every(p => p.activo === null) ? 'Activos: <strong>sin cargar</strong>'
+          : `Activos${periodo ? ' ' + escapeHtml(periodo) : ''}: <strong>${personas.filter(p => p.activo).length}</strong> personas`
       ];
       if (personas.length && act) {
         const faltan = padronIndex.activosSinPadron;
@@ -2092,8 +2153,9 @@ PUPPO
           partes.push(`Activos que faltan en el padrón: <strong>${faltan.map(escapeHtml).join('; ')}</strong>`);
         }
       }
+      if (padronLocal) partes.push('usando el Excel cargado en este navegador');
       status.innerHTML = partes.join(' · ');
-      document.getElementById('btnPadronClear').disabled = !personas.length && !act;
+      document.getElementById('btnPadronClear').disabled = !padronLocal;
 
       const section = document.getElementById('crossSection');
       section.classList.toggle('hidden', semmMembers.length === 0);
@@ -2116,6 +2178,10 @@ PUPPO
         const enActiva = crossRoutes.filter(c => !isPassiveRoute(c.member.ruta) && c.matches.some(x => x.estado === 'PASSIVE')).length;
         title.textContent = `${crossRoutes.length} persona(s) figuran en la ruta de otra`;
         subtitle.textContent = `${enActiva} con ruta propia pasiva dentro de una ruta activa. Es solo un aviso: los totales siguen contando a cada persona en la ruta del archivo.`;
+      } else if (semmMembers.every(m => m.sinNombre)) {
+        const varias = semmRoutesSummary.filter(r => r.count > 1).length;
+        title.textContent = 'Este archivo no trae nombres';
+        subtitle.textContent = `No se puede saber quién figura en la ruta de otra persona. Hay ${varias} rutas con más de una persona. Para el aviso por persona, subí el "Detalle Socios por Convenio".`;
       } else {
         title.textContent = 'No se detectaron personas en otra ruta';
         subtitle.textContent = `Se compararon ${semmMembers.length} socios contra el padrón por nombre y apellido.`;
@@ -2132,12 +2198,20 @@ PUPPO
       `).join('');
 
       // Rutas del archivo que se cuentan como activas pero cuyo titular no está en activos
-      if (act) {
+      {
         const dudosas = semmRoutesSummary
           .filter(r => r.estado === 'ACTIVE' && padronIndex.byRuta.get(r.ruta)?.activo === false)
           .map(r => r.ruta).sort((a, b) => a - b);
         if (dudosas.length) {
           extra.innerHTML = `<strong>${dudosas.length} ruta(s) se cuentan como activas, pero su titular no figura en el archivo de activos.</strong> Revisá si corresponde pasarlas a pasivas: ${dudosas.join(', ')}`;
+          extra.classList.remove('hidden');
+        }
+        // Rutas en más de un renglón (solo en el TXT, que trae un renglón por ruta)
+        const vistas = new Set();
+        const repetidas = new Set(semmMembers.filter(m => m.sinNombre && (vistas.has(m.ruta) || !vistas.add(m.ruta))).map(m => m.ruta));
+        if (repetidas.size) {
+          const aviso = `<strong>Rutas repetidas en el archivo (se suman):</strong> ${[...repetidas].join(', ')}`;
+          extra.innerHTML = dudosas.length ? `${extra.innerHTML}<br>${aviso}` : aviso;
           extra.classList.remove('hidden');
         }
       }
@@ -2176,6 +2250,7 @@ PUPPO
 
     async function handlePadronFiles(files) {
       const ok = [], mal = [];
+      let next = padronData;
       try {
         const XLSX = await loadXlsxLib();
         for (const file of files) {
@@ -2186,15 +2261,26 @@ PUPPO
             console.warn('No se pudo leer', file.name, e);
           }
           if (!res) { mal.push(file.name); continue; }
-          padronData = { ...padronData, ...res };
+          if (res.padron && !next.activos) {
+            // Padrón nuevo sin archivo de activos: conserva el estado que ya tenía cada ruta
+            res.padron = res.padron.map(p => ({ ...p, activo: padronIndex.byRuta.get(p.ruta)?.activo ?? null }));
+          }
+          next = { ...next, ...res };
           ok.push(res.padron ? `padrón (${res.padron.length})` : `activos (${res.activos.cedulas.length})`);
         }
       } catch (e) {
         showToast(e.message, 'error');
         return;
       }
+      // Los activos se cruzan por cédula, y el padrón de la web no la trae
+      if (next.activos && !next.padron.some(p => p.cedula)) {
+        showToast('Para usar otro archivo de activos, seleccioná también el Excel del padrón: hacen falta las cédulas para cruzarlos.', 'warning');
+        return;
+      }
       let guardado = true;
       if (ok.length) {
+        padronData = next;
+        padronLocal = true;
         try {
           localStorage.setItem(STORAGE_PADRON_KEY, JSON.stringify(padronData));
         } catch (e) {
@@ -2202,6 +2288,7 @@ PUPPO
         }
         padronIndex = buildPadronIndex();
         recalculateSemm();
+        renderMartinelliTable();
       }
       if (mal.length) showToast(`No se reconoció: ${mal.join(', ')}. Debe tener las columnas del padrón o de activos.`, 'error');
       else if (!guardado) showToast('Cargado, pero no se pudo guardar en este navegador: habrá que cargarlo de nuevo la próxima vez.', 'warning');
@@ -2216,10 +2303,13 @@ PUPPO
 
     document.getElementById('btnPadronClear').addEventListener('click', () => {
       localStorage.removeItem(STORAGE_PADRON_KEY);
+      padronLocal = false;
       padronData = { padron: [], activos: null };
       padronIndex = buildPadronIndex();
       recalculateSemm();
-      showToast('Padrón y activos borrados de este navegador.', 'info');
+      renderMartinelliTable();
+      loadWebPadron();
+      showToast('Se vuelven a usar el padrón y los activos de la web.', 'info');
     });
 
     document.getElementById('btnCrossExportCsv').addEventListener('click', () => {
@@ -2322,7 +2412,7 @@ PUPPO
         const isP = isPassiveRoute(r.ruta);
         if (sf === 'ACTIVE' && isP) return false;
         if (sf === 'PASSIVE' && !isP) return false;
-        if (q && !String(r.ruta).includes(q)) return false;
+        if (q && !String(r.ruta).includes(q) && !titularIncludes(r.ruta, q)) return false;
         return true;
       });
 
@@ -2346,7 +2436,7 @@ PUPPO
             : 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200';
           return `
             <tr class="hover:bg-slate-50 transition">
-              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}</td>
+              <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">Ruta ${r.ruta}${titularLine(r.ruta)}</td>
               <td class="px-4 py-3 text-center whitespace-nowrap">
                 <button type="button" data-toggle-route="${r.ruta}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${cls}">
                   <span class="w-1.5 h-1.5 rounded-full ${isP ? 'bg-amber-600' : 'bg-emerald-600'}"></span>
@@ -2502,6 +2592,7 @@ PUPPO
     updateTokenIndicator();
     renderPassiveChips();
     renderCrossRoutes();
+    loadWebPadron();
     updateCloudSyncUI();
     syncFromCloud({ silent: true });
   </script>
