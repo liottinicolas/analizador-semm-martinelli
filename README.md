@@ -12,7 +12,7 @@ Aplicación web estática (100% en el navegador) para analizar reportes de **SEM
 Esta aplicación **no utiliza un servidor propio ni una base de datos externa**. Todo corre en el navegador del usuario a partir de un único archivo `index.html` servido por GitHub Pages.
 
 - **Qué NUNCA sale de tu PC:** los archivos de **SEMM** (`.rtf`/`.txt`) y **Martinelli** (`.txt`/`.csv`) se leen en memoria con `FileReader` dentro del navegador. Los reportes que subís y sus importes no se envían a GitHub ni a terceros.
-- **Qué SÍ está en GitHub, a la vista de cualquiera:** la lista de rutas pasivas ([`rutas_pasivas.json`](./rutas_pasivas.json)) y el padrón ([`padron.json`](./padron.json)) con **ruta, nombre completo y si la persona es activa**. No incluye cédulas.
+- **Qué SÍ está en GitHub, a la vista de cualquiera:** la lista de rutas pasivas ([`rutas_pasivas.json`](./rutas_pasivas.json)) y el padrón ([`padron.json`](./padron.json)) con **ruta, nombre completo, cédula y si la persona es activa**.
 - **Dónde se guarda el token de GitHub:** únicamente en el `localStorage` del navegador donde lo configurás. Nunca se incluye en el código fuente ni se sube al repositorio.
 
 ---
@@ -23,7 +23,7 @@ Esta aplicación **no utiliza un servidor propio ni una base de datos externa**.
 | :--- | :--- |
 | `index.html` | Aplicación completa: interfaz (Tailwind CSS), parsers de SEMM y Martinelli, cálculos, exportación CSV y lógica de sincronización con GitHub / `localStorage` / JSON. |
 | `rutas_pasivas.json` | Archivo fuente de verdad en la nube con las rutas pasivas compartidas (`version`, `updatedAt`, `rutasPasivas`). |
-| `padron.json` | Padrón de socios que la página carga sola: ruta, nombres, apellidos y si figura en activos (con el período del archivo de activos). Sin cédulas. |
+| `padron.json` | Padrón de socios que la página carga sola: ruta, nombres, apellidos y si figura en activos (con el período del archivo de activos) y cédula. |
 | `README.md` | Documentación técnica y guía de uso del proyecto. |
 | `.gitignore` | Ignora archivos temporales y las planillas/reportes con datos personales (`.xls`, `.xlsx`, `.rtf`). |
 
@@ -52,13 +52,13 @@ Esta aplicación **no utiliza un servidor propio ni una base de datos externa**.
 - **Exportación:** descarga `resumen_rutas_semm.csv` (UTF-8 con BOM, separador `;` y decimales con `,`, listo para abrir en Excel en español).
 
 ### Aviso de personas en otra ruta (SEMM)
-- El padrón y los activos **se cargan solos** desde `padron.json`. Para probar con datos más nuevos, **Usar otro Excel** acepta estos archivos (`.xls`/`.xlsx`) y los usa solo en ese navegador; **Volver a los datos de la web** los descarta. Para usar otro archivo de activos hay que elegir también el del padrón (se cruzan por cédula):
+- El padrón y los activos **se cargan solos** desde `padron.json`. Para probar con datos más nuevos, **Usar otro Excel** acepta estos archivos (`.xls`/`.xlsx`) y los usa solo en ese navegador; **Volver a los datos de la web** los descarta. Se cruzan por cédula:
   - **Padrón:** `CEDULA`, `PADRON` (es el número de ruta), `NOMBRE`, `SEGUNDO NOMBRE`, `PRIMER APELLIDO`, `SEGUNDO APELLIDO`.
   - **Activos** (concepto 1651): `COD`, `CEDULA` (sin dígito verificador), `NOMBRE`.
 - Al subir el reporte SEMM se compara cada socio con el titular de su ruta. Si no es el titular y figura en el padrón con **otra ruta propia**, se informa con ambas rutas y sus estados, y se marca en las tablas de socios. Se puede exportar a CSV.
 - La comparación es por nombre y apellido (el reporte SEMM no trae cédula), por eso los casos que coinciden solo en nombre y un apellido dicen **verificar**.
 - Es un aviso: **no cambia los totales**. También lista las rutas que se cuentan como activas pero cuyo titular no figura en activos.
-- Martinelli y el TXT de SEMM no traen nombres, así que ahí no se puede avisar por persona. Sí se muestra el titular de cada ruta y se puede buscar por su nombre.
+- Martinelli y el TXT de SEMM no traen nombres, así que ahí no se puede avisar por persona. Sí se muestra el titular de cada ruta y se puede buscar por su nombre o cédula.
 
 ### Pestaña Martinelli — *2 Columnas (RUTA / IMPORTE)*
 - **Archivos soportados:** `.txt` y `.csv` (UTF-8) con líneas de formato `RUTA IMPORTE` (separadas por espacios, tabulación o `;`, aceptando `.` o `,` como separador decimal).

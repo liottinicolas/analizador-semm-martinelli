@@ -343,7 +343,7 @@
               <option value="PASSIVE">Solo Pasivos</option>
             </select>
             <div class="relative">
-              <input id="semmSearchInput" type="text" placeholder="Buscar ruta, nombre, apellido o socio..." class="w-full sm:w-72 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              <input id="semmSearchInput" type="text" placeholder="Buscar ruta, nombre, cédula o socio..." class="w-full sm:w-72 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -541,7 +541,7 @@
               <option value="PASSIVE">Solo Pasivos</option>
             </select>
             <div class="relative">
-              <input id="martSearchInput" type="text" placeholder="Buscar ruta o titular..." class="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              <input id="martSearchInput" type="text" placeholder="Buscar ruta, titular o cédula..." class="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -1979,7 +1979,7 @@ PUPPO
       return { padron: [], activos: null };
     }
 
-    // Padrón publicado junto con la página (ruta, nombre y si es activo; sin cédulas)
+    // Padrón publicado junto con la página (ruta, nombre, cédula y si es activo)
     async function loadWebPadron() {
       if (padronLocal) return;
       try {
@@ -1988,7 +1988,7 @@ PUPPO
         const d = await res.json();
         if (padronLocal) return; // se cargó un Excel mientras tanto
         padronData = {
-          padron: d.personas.map(([ruta, nombres, apellido1, apellido2, activo]) => ({ ruta, cedula: '', nombres, apellido1, apellido2, activo: activo === 1 })),
+          padron: d.personas.map(([ruta, nombres, apellido1, apellido2, activo, cedula]) => ({ ruta, cedula: cedula || '', nombres, apellido1, apellido2, activo: activo === 1 })),
           activos: null,
           periodo: d.activosPeriodo
         };
@@ -2041,17 +2041,32 @@ PUPPO
       return [p.nombres, p.apellido1, p.apellido2].filter(Boolean).join(' ');
     }
 
+    // 12345678 -> 1.234.567-8 (vacío si el padrón no la tiene)
+    function formatCedula(ced) {
+      if (!ced || ced.length < 6) return '';
+      return `${ced.slice(0, -1).replace(/\B(?=(\d{3})+$)/g, '.')}-${ced.slice(-1)}`;
+    }
+
+    function cedulaLine(p) {
+      const ced = formatCedula(p.cedula);
+      return `<div class="text-xs font-normal text-slate-500">CI ${ced || 'sin dato'}</div>`;
+    }
+
     // Titular de una ruta, para mostrar debajo del número y para buscar por nombre
     function titularLine(ruta) {
       const p = padronIndex.byRuta.get(ruta);
       if (!p) return '';
       const aviso = personaEstado(p) === 'NOT_ACTIVE' ? ' ' + estadoBadge('NOT_ACTIVE') : '';
-      return `<div class="text-xs font-normal text-slate-500">${escapeHtml(personaLabel(p))}${aviso}</div>`;
+      return `<div class="text-xs font-normal text-slate-500">${escapeHtml(personaLabel(p))}${aviso}</div>${cedulaLine(p)}`;
     }
 
     function titularIncludes(ruta, q) {
       const p = padronIndex.byRuta.get(ruta);
-      return !!p && personaLabel(p).toLowerCase().includes(q.toLowerCase());
+      if (!p) return false;
+      // 6 dígitos o más es una cédula (con o sin puntos y guion); menos, un número de ruta
+      const digits = q.replace(/[.\-\s]/g, '');
+      if (/^\d{6,}$/.test(digits)) return p.cedula.includes(digits);
+      return personaLabel(p).toLowerCase().includes(q.toLowerCase());
     }
 
     // 'PASSIVE' | 'ACTIVE' | 'NOT_ACTIVE' (ni pasiva ni en el archivo de activos)
@@ -2190,8 +2205,8 @@ PUPPO
       document.getElementById('crossTableBody').innerHTML = crossRoutes.map(c => `
         <tr class="hover:bg-slate-50 align-top">
           <td class="px-4 py-2.5 text-slate-800"><strong>${escapeHtml(c.member.nombre)} ${escapeHtml(c.member.apellido)}</strong><div class="text-xs text-slate-500">Socio ${c.member.socio}</div></td>
-          <td class="px-4 py-2.5 text-slate-800"><strong>${c.member.ruta}</strong> ${estadoBadge(isPassiveRoute(c.member.ruta) ? 'PASSIVE' : 'ACTIVE')}<div class="text-xs text-slate-500">${c.titular ? 'Titular: ' + escapeHtml(personaLabel(c.titular)) : 'Ruta sin titular en el padrón'}</div></td>
-          <td class="px-4 py-2.5 text-slate-800">${c.matches.map(x => `<div><strong>${x.persona.ruta}</strong> ${estadoBadge(x.estado)}<div class="text-xs text-slate-500">${escapeHtml(personaLabel(x.persona))}</div></div>`).join('')}</td>
+          <td class="px-4 py-2.5 text-slate-800"><strong>${c.member.ruta}</strong> ${estadoBadge(isPassiveRoute(c.member.ruta) ? 'PASSIVE' : 'ACTIVE')}<div class="text-xs text-slate-500">${c.titular ? 'Titular: ' + escapeHtml(personaLabel(c.titular)) + cedulaLine(c.titular) : 'Ruta sin titular en el padrón'}</div></td>
+          <td class="px-4 py-2.5 text-slate-800">${c.matches.map(x => `<div><strong>${x.persona.ruta}</strong> ${estadoBadge(x.estado)}<div class="text-xs text-slate-500">${escapeHtml(personaLabel(x.persona))}</div>${cedulaLine(x.persona)}</div>`).join('')}</td>
           <td class="px-4 py-2.5 text-right font-mono text-xs font-bold text-slate-900 whitespace-nowrap">${formatMoney(c.member.total)}</td>
           <td class="px-4 py-2.5 text-xs text-slate-600">${coincidenciaLabel(c)}</td>
         </tr>
@@ -2272,7 +2287,7 @@ PUPPO
         showToast(e.message, 'error');
         return;
       }
-      // Los activos se cruzan por cédula, y el padrón de la web no la trae
+      // Los activos se cruzan por cédula: sin ellas no se puede
       if (next.activos && !next.padron.some(p => p.cedula)) {
         showToast('Para usar otro archivo de activos, seleccioná también el Excel del padrón: hacen falta las cédulas para cruzarlos.', 'warning');
         return;
@@ -2314,11 +2329,11 @@ PUPPO
 
     document.getElementById('btnCrossExportCsv').addEventListener('click', () => {
       const txt = v => String(v).replace(/[;\r\n]+/g, ' ');
-      const header = ['Socio', 'Persona', 'Figura en ruta', 'Estado ruta', 'Titular de la ruta', 'Ruta propia', 'Estado propio', 'Nombre en padron', 'Total', 'Coincidencia'];
+      const header = ['Socio', 'Persona', 'Figura en ruta', 'Estado ruta', 'Titular de la ruta', 'Ruta propia', 'Estado propio', 'Nombre en padron', 'Cedula', 'Total', 'Coincidencia'];
       const rows = crossRoutes.flatMap(c => c.matches.map(x => [
         c.member.socio, `${c.member.nombre} ${c.member.apellido}`, c.member.ruta,
         isPassiveRoute(c.member.ruta) ? 'Pasivo' : 'Activo', c.titular ? personaLabel(c.titular) : '',
-        x.persona.ruta, ESTADO_INFO[x.estado][0], personaLabel(x.persona),
+        x.persona.ruta, ESTADO_INFO[x.estado][0], personaLabel(x.persona), formatCedula(x.persona.cedula),
         c.member.total.toFixed(2).replace('.', ','), coincidenciaLabel(c)
       ].map(txt)));
       downloadCsv('aviso_personas_en_otra_ruta.csv', [header, ...rows]);
