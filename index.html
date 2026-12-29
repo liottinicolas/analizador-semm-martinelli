@@ -2041,6 +2041,15 @@ PUPPO
       return [p.nombres, p.apellido1, p.apellido2].filter(Boolean).join(' ');
     }
 
+    // Recalcula el dígito verificador: en el Excel del padrón muchas cédulas traen 0 de relleno
+    function fixCheckDigit(ced) {
+      if (ced.length < 6 || ced.length > 8) return ced;
+      const base = ced.slice(0, -1);
+      const pesos = [2, 9, 8, 7, 6, 3, 4];
+      const suma = [...base.padStart(7, '0')].reduce((acc, d, i) => acc + Number(d) * pesos[i], 0);
+      return base + ((10 - (suma % 10)) % 10);
+    }
+
     // 12345678 -> 1.234.567-8 (vacío si el padrón no la tiene)
     function formatCedula(ced) {
       if (!ced || ced.length < 6) return '';
@@ -2246,7 +2255,7 @@ PUPPO
         if (cols.includes('PADRON') && cols.includes('PRIMER APELLIDO')) {
           const padron = data.map(r => ({
             ruta: parseInt(cell(r, 'PADRON'), 10),
-            cedula: cedula(r),
+            cedula: fixCheckDigit(cedula(r)),
             nombres: [cell(r, 'NOMBRE'), cell(r, 'SEGUNDO NOMBRE')].filter(Boolean).join(' '),
             apellido1: cell(r, 'PRIMER APELLIDO'),
             apellido2: cell(r, 'SEGUNDO APELLIDO')

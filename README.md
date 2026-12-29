@@ -52,7 +52,7 @@ Esta aplicación **no utiliza un servidor propio ni una base de datos externa**.
 - **Exportación:** descarga `resumen_rutas_semm.csv` (UTF-8 con BOM, separador `;` y decimales con `,`, listo para abrir en Excel en español).
 
 ### Aviso de personas en otra ruta (SEMM)
-- El padrón y los activos **se cargan solos** desde `padron.json`. Para probar con datos más nuevos, **Usar otro Excel** acepta estos archivos (`.xls`/`.xlsx`) y los usa solo en ese navegador; **Volver a los datos de la web** los descarta. Se cruzan por cédula:
+- El padrón y los activos **se cargan solos** desde `padron.json`. Para probar con datos más nuevos, **Usar otro Excel** acepta estos archivos (`.xls`/`.xlsx`) y los usa solo en ese navegador; **Volver a los datos de la web** los descarta. Se cruzan por cédula, y el dígito verificador del padrón se recalcula porque en el Excel hay muchos en 0 de relleno:
   - **Padrón:** `CEDULA`, `PADRON` (es el número de ruta), `NOMBRE`, `SEGUNDO NOMBRE`, `PRIMER APELLIDO`, `SEGUNDO APELLIDO`.
   - **Activos** (concepto 1651): `COD`, `CEDULA` (sin dígito verificador), `NOMBRE`.
 - Al subir el reporte SEMM se compara cada socio con el titular de su ruta. Si no es el titular y figura en el padrón con **otra ruta propia**, se informa con ambas rutas y sus estados, y se marca en las tablas de socios. Se puede exportar a CSV.
